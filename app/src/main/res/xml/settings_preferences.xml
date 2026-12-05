@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8"?>
+<PreferenceScreen xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto">
+
+    <PreferenceCategory
+        android:key="pref_key_music_settings_music_quality"
+        android:title="@string/music_settings_music_quality_header">
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="pref_key_clear_audio"
+            android:summary="@string/music_settings_clear_audio_description"
+            android:title="@string/menu_clearaudioplus"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="pref_key_sound_enhancements"
+            android:summary="@string/music_settings_sound_enhancements_description"
+            android:title="@string/menu_equalizer_ics"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="pref_key_music_settings_general"
+        android:title="@string/music_settings_general_header">
+
+        <SwitchPreferenceCompat
+            android:defaultValue="false"
+            android:key="pref_key_walkman_shake_control_setting"
+            android:summary="@string/setting_shake_summary"
+            android:title="@string/setting_hardware_walkman_btn"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="pref_key_pause_on_unplug"
+            android:summary="@string/setting_pause_unplug_summary"
+            android:title="@string/setting_pause_unplug_title"
+            app:iconSpaceReserved="false" />
+
+        <Preference
+            android:key="pref_key_sleep_timer"
+            android:summary="@string/setting_sleep_timer_off"
+            android:title="@string/setting_sleep_timer_title"
+            app:iconSpaceReserved="false" />
+
+        <SwitchPreferenceCompat
+            android:defaultValue="true"
+            android:key="pref_key_show_cloud"
+            android:summary="@string/setting_show_cloud_summary"
+            android:title="@string/setting_show_cloud_title"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="pref_key_service_settings"
+        android:title="@string/music_settings_service_settings_header">
+
+        <Preference
+            android:key="pref_key_xperia_sync"
+            android:summary="@string/setting_xperia_sync_summary"
+            android:title="@string/setting_xperia_sync_title"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="pref_key_music_settings_about"
+        android:title="@string/music_update_notification_setting_header">
+
+        <Preference
+            android:key="pref_key_version"
+            android:selectable="false"
+            android:summary="@string/setting_version_summary"
+            android:title="@string/setting_version_title"
+            app:iconSpaceReserved="false" />
+    </PreferenceCategory>
+</PreferenceScreen>

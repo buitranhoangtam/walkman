@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <dimen name="walkman_pill_height">66dp</dimen>
+    <dimen name="walkman_pill_search_height">58dp</dimen>
+    <dimen name="walkman_circle_size">66dp</dimen>
+    <dimen name="walkman_chrome_gap">12dp</dimen>
+    <dimen name="walkman_chrome_bottom_margin">12dp</dimen>
+    <dimen name="walkman_card_radius">14dp</dimen>
+    <dimen name="walkman_card_thumb_radius">8dp</dimen>
+</resources>

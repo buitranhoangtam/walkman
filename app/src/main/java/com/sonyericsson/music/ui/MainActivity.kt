@@ -1,0 +1,276 @@
+package com.sonyericsson.music.ui
+
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import androidx.activity.OnBackPressedCallback
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.core.view.GravityCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.lifecycleScope
+import androidx.lifecycle.repeatOnLifecycle
+import androidx.recyclerview.widget.LinearLayoutManager
+import com.sonyericsson.music.R
+import com.sonyericsson.music.WalkmanApp
+import com.sonyericsson.music.databinding.ActivityMainBinding
+import com.sonyericsson.music.model.LibrarySection
+import com.sonyericsson.music.ui.chrome.WalkmanFloatingChromeController
+import com.sonyericsson.music.ui.library.LibraryFragment
+import com.sonyericsson.music.ui.player.EqualizerFragment
+import com.sonyericsson.music.ui.player.NowPlayingFragment
+import com.sonyericsson.ui.XperiaDrawer
+import kotlinx.coroutines.launch
+
+class MainActivity : AppCompatActivity() {
+    private lateinit var binding: ActivityMainBinding
+    private lateinit var chromeController: WalkmanFloatingChromeController
+    private lateinit var drawerAdapter: DrawerNavAdapter
+
+    private val libraryFragment = LibraryFragment()
+    private var isLibraryDrilled = false
+
+    private val permissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { granted ->
+        if (granted.values.any { it }) {
+            libraryFragment.reloadLibrary()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            window.isNavigationBarContrastEnforced = false
+        }
+        binding = ActivityMainBinding.inflate(layoutInflater)
+        setContentView(binding.root)
+
+        setupWindowInsets()
+        setupPersistentChrome()
+        setupDrawer()
+
+        if (savedInstanceState == null) {
+            supportFragmentManager.beginTransaction()
+                .replace(R.id.main_content_container, libraryFragment, TAG_LIBRARY)
+                .commit()
+        }
+
+        libraryFragment.onDrillStateChanged = { drilled ->
+            isLibraryDrilled = drilled
+            updateChromeBackMode()
+        }
+
+        supportFragmentManager.addOnBackStackChangedListener {
+            updateChromeBackMode()
+        }
+
+        observePlaybackState()
+        setupBackNavigation()
+        requestAudioPermissionIfNeeded()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (libraryFragment.isAdded) {
+            libraryFragment.reloadLibrary()
+        }
+    }
+
+    private fun setupWindowInsets() {
+        val baseChromeBottom = resources.getDimensionPixelSize(R.dimen.walkman_chrome_bottom_margin)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.rootContainer) { _, insets ->
+            val sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
+            binding.mainContentContainer.updatePadding(top = sysBars.top)
+
+            val chromeParams = binding.floatingChrome.floatingChromeRow.layoutParams
+                as android.view.ViewGroup.MarginLayoutParams
+            chromeParams.bottomMargin = maxOf(sysBars.bottom, ime.bottom) + baseChromeBottom
+            binding.floatingChrome.floatingChromeRow.layoutParams = chromeParams
+            insets
+        }
+    }
+
+    private fun setupPersistentChrome() {
+        val app = application as WalkmanApp
+        chromeController = WalkmanFloatingChromeController(
+            binding = binding.floatingChrome,
+            backdropSource = binding.mainBackdropSource,
+            onHamburgerOrBackClick = { handleLeftCircleClick() },
+            onMiniPlayerClick = { openNowPlaying() },
+            onPlayPauseClick = { app.playbackController.togglePlayPause() },
+            onSearchQueryChanged = { query -> libraryFragment.setSearchQuery(query) },
+            onSearchStateChanged = { /* LibraryFragment automatically filters on query */ },
+        )
+    }
+
+    private fun setupDrawer() {
+        val surface = ContextCompat.getColor(this, R.color.walkman_bg_canvas)
+        val foreground = ContextCompat.getColor(this, R.color.walkman_text_primary)
+        XperiaDrawer.bind(
+            drawer = binding.drawerLayout,
+            panel = binding.drawerPanel,
+            navigation = binding.drawerNavigationView,
+            source = binding.mainBackdropSource,
+            leadingIcon = binding.floatingChrome.leftCircleIcon,
+            surface = surface,
+            foreground = foreground,
+            title = getString(R.string.app_name),
+            closeDescription = getString(R.string.drawer_close),
+        )
+
+        val menuItems = listOf(
+            DrawerMenuItem("home", getString(R.string.section_home), R.drawable.ic_home),
+            DrawerMenuItem("playlists", getString(R.string.section_playlists), R.drawable.ic_playlist),
+            DrawerMenuItem("artists", getString(R.string.section_artists), R.drawable.ic_artist),
+            DrawerMenuItem("albums", getString(R.string.section_albums), R.drawable.ic_album),
+            DrawerMenuItem("songs", getString(R.string.section_songs), R.drawable.ic_music_note),
+            DrawerMenuItem("folders", getString(R.string.section_folders), R.drawable.ic_folder),
+            DrawerMenuItem("cloud", getString(R.string.section_cloud), R.drawable.ic_cloud),
+            DrawerMenuItem("eq", getString(R.string.section_equalizer), R.drawable.ic_equalizer),
+            DrawerMenuItem("settings", getString(R.string.section_settings), R.drawable.ic_settings),
+        )
+
+        drawerAdapter = DrawerNavAdapter(menuItems, "home") { item ->
+            binding.drawerLayout.closeDrawer(GravityCompat.START)
+            onDrawerItemSelected(item.id)
+        }
+        binding.drawerMenuList.layoutManager = LinearLayoutManager(this)
+        binding.drawerMenuList.adapter = drawerAdapter
+    }
+
+    private fun onDrawerItemSelected(id: String) {
+        when (id) {
+            "home" -> switchToSection(LibrarySection.HOME, id)
+            "playlists" -> switchToSection(LibrarySection.PLAYLISTS, id)
+            "artists" -> switchToSection(LibrarySection.ARTISTS, id)
+            "albums" -> switchToSection(LibrarySection.ALBUMS, id)
+            "songs" -> switchToSection(LibrarySection.SONGS, id)
+            "folders" -> switchToSection(LibrarySection.FOLDERS, id)
+            "cloud" -> switchToSection(LibrarySection.CLOUD, id)
+            "eq" -> openEqualizer()
+            "settings" -> startActivity(Intent(this, SettingsActivity::class.java))
+        }
+    }
+
+    private fun switchToSection(section: LibrarySection, menuId: String) {
+        drawerAdapter.setSelected(menuId)
+        if (supportFragmentManager.backStackEntryCount > 0) {
+            supportFragmentManager.popBackStack(null, androidx.fragment.app.FragmentManager.POP_BACK_STACK_INCLUSIVE)
+        }
+        libraryFragment.setSection(section)
+        updateChromeBackMode()
+    }
+
+    private fun openNowPlaying() {
+        val current = supportFragmentManager.findFragmentById(R.id.main_content_container)
+        if (current is NowPlayingFragment) return
+        val fragment = NowPlayingFragment().apply {
+            onOpenEqualizer = { openEqualizer() }
+        }
+        supportFragmentManager.beginTransaction()
+            .setCustomAnimations(android.R.anim.fade_in, android.R.anim.fade_out, android.R.anim.fade_in, android.R.anim.fade_out)
+            .replace(R.id.main_content_container, fragment, TAG_NOW_PLAYING)
+            .addToBackStack(TAG_NOW_PLAYING)
+            .commit()
+    }
+
+    private fun openEqualizer() {
+        val current = supportFragmentManager.findFragmentById(R.id.main_content_container)
+        if (current is EqualizerFragment) return
+        supportFragmentManager.beginTransaction()
+            .setCustomAnimations(android.R.anim.fade_in, android.R.anim.fade_out, android.R.anim.fade_in, android.R.anim.fade_out)
+            .replace(R.id.main_content_container, EqualizerFragment(), TAG_EQUALIZER)
+            .addToBackStack(TAG_EQUALIZER)
+            .commit()
+    }
+
+    private fun handleLeftCircleClick() {
+        if (chromeController.isBackMode) {
+            onBackPressedDispatcher.onBackPressed()
+        } else {
+            if (binding.drawerLayout.isDrawerOpen(GravityCompat.START)) {
+                binding.drawerLayout.closeDrawer(GravityCompat.START)
+            } else {
+                binding.drawerLayout.openDrawer(GravityCompat.START)
+            }
+        }
+    }
+
+    private fun updateChromeBackMode() {
+        val hasBackStack = supportFragmentManager.backStackEntryCount > 0
+        val current = supportFragmentManager.findFragmentById(R.id.main_content_container)
+        val inSubScreen = hasBackStack || current !is LibraryFragment
+        chromeController.setBackMode(inSubScreen || isLibraryDrilled)
+    }
+
+    private fun observePlaybackState() {
+        val controller = (application as WalkmanApp).playbackController
+        lifecycleScope.launch {
+            repeatOnLifecycle(Lifecycle.State.STARTED) {
+                controller.state.collect { state ->
+                    chromeController.bindPlaybackState(state)
+                }
+            }
+        }
+    }
+
+    private fun setupBackNavigation() {
+        onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
+            override fun handleOnBackPressed() {
+                when {
+                    chromeController.isSearchExpanded -> chromeController.setSearchExpanded(false)
+                    binding.drawerLayout.isDrawerOpen(GravityCompat.START) ->
+                        binding.drawerLayout.closeDrawer(GravityCompat.START)
+                    supportFragmentManager.backStackEntryCount > 0 ->
+                        supportFragmentManager.popBackStack()
+                    libraryFragment.navigateBackFromDrill() -> updateChromeBackMode()
+                    else -> {
+                        isEnabled = false
+                        onBackPressedDispatcher.onBackPressed()
+                    }
+                }
+            }
+        })
+    }
+
+    private fun requestAudioPermissionIfNeeded() {
+        val needed = mutableListOf<String>()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_MEDIA_AUDIO)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                needed.add(Manifest.permission.READ_MEDIA_AUDIO)
+            }
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                needed.add(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        } else {
+            if (ContextCompat.checkSelfPermission(this, Manifest.permission.READ_EXTERNAL_STORAGE)
+                != PackageManager.PERMISSION_GRANTED
+            ) {
+                needed.add(Manifest.permission.READ_EXTERNAL_STORAGE)
+            }
+        }
+        if (needed.isNotEmpty()) {
+            permissionLauncher.launch(needed.toTypedArray())
+        }
+    }
+
+    companion object {
+        private const val TAG_LIBRARY = "library"
+        private const val TAG_NOW_PLAYING = "now_playing"
+        private const val TAG_EQUALIZER = "equalizer"
+    }
+}

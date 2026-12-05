@@ -1,0 +1,215 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/floating_chrome_row"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_gravity="bottom|center_horizontal"
+    android:layout_marginStart="12dp"
+    android:layout_marginEnd="12dp"
+    android:layout_marginBottom="@dimen/walkman_chrome_bottom_margin"
+    android:clipChildren="false"
+    android:clipToPadding="false"
+    android:gravity="center"
+    android:orientation="horizontal">
+
+    <!-- Left Circle: Hamburger / Back (66dp x 66dp) -->
+    <FrameLayout
+        android:id="@+id/left_circle_container"
+        android:layout_width="@dimen/walkman_circle_size"
+        android:layout_height="@dimen/walkman_circle_size"
+        android:layout_marginEnd="@dimen/walkman_chrome_gap"
+        android:clipChildren="false"
+        android:clipToPadding="false">
+
+        <View
+            android:id="@+id/left_circle_shadow"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <com.example.liquidglass.LiquidGlassView
+            android:id="@+id/left_circle_glass"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clickable="true"
+            android:focusable="true">
+
+            <ImageView
+                android:id="@+id/left_circle_icon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/drawer_open"
+                android:src="@drawable/ic_xperia_hamburger"
+                android:tint="@color/walkman_text_primary" />
+        </com.example.liquidglass.LiquidGlassView>
+    </FrameLayout>
+
+    <!-- Center Pill: Mini-player OR Expanded Search -->
+    <FrameLayout
+        android:id="@+id/center_pill_container"
+        android:layout_width="0dp"
+        android:layout_height="@dimen/walkman_pill_height"
+        android:layout_weight="1"
+        android:clipChildren="false"
+        android:clipToPadding="false">
+
+        <View
+            android:id="@+id/center_pill_shadow"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <com.example.liquidglass.LiquidGlassView
+            android:id="@+id/center_pill_glass"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent">
+
+            <!-- Mini-player Mode -->
+            <LinearLayout
+                android:id="@+id/mini_player_content"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clickable="true"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="10dp"
+                android:paddingEnd="10dp">
+
+                <FrameLayout
+                    android:layout_width="46dp"
+                    android:layout_height="46dp">
+
+                    <ImageView
+                        android:id="@+id/mini_player_art"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_gravity="center"
+                        android:scaleType="centerCrop"
+                        android:src="@drawable/ic_music_note" />
+
+                    <com.sonyericsson.music.ui.chrome.CircularProgressRingView
+                        android:id="@+id/mini_player_progress"
+                        android:layout_width="match_parent"
+                        android:layout_height="match_parent" />
+                </FrameLayout>
+
+                <LinearLayout
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="10dp"
+                    android:layout_marginEnd="6dp"
+                    android:layout_weight="1"
+                    android:orientation="vertical">
+
+                    <TextView
+                        android:id="@+id/mini_player_title"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="@string/no_track_playing"
+                        android:textColor="@color/walkman_text_primary"
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/mini_player_subtitle"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="1dp"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:text="@string/tap_to_play"
+                        android:textColor="@color/walkman_text_secondary"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
+
+                <ImageButton
+                    android:id="@+id/mini_player_play_pause"
+                    android:layout_width="40dp"
+                    android:layout_height="40dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/action_play_pause"
+                    android:padding="8dp"
+                    android:src="@drawable/ic_play"
+                    android:tint="@color/walkman_text_primary" />
+            </LinearLayout>
+
+            <!-- Expanded Search Mode -->
+            <LinearLayout
+                android:id="@+id/search_pill_content"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingStart="16dp"
+                android:paddingEnd="12dp"
+                android:visibility="gone">
+
+                <ImageView
+                    android:layout_width="20dp"
+                    android:layout_height="20dp"
+                    android:contentDescription="@null"
+                    android:src="@drawable/ic_search"
+                    android:tint="@color/walkman_accent_cyan" />
+
+                <EditText
+                    android:id="@+id/search_pill_input"
+                    android:layout_width="0dp"
+                    android:layout_height="match_parent"
+                    android:layout_marginStart="10dp"
+                    android:layout_weight="1"
+                    android:background="@null"
+                    android:hint="@string/search_hint"
+                    android:imeOptions="actionSearch"
+                    android:inputType="text"
+                    android:maxLines="1"
+                    android:textColor="@color/walkman_text_primary"
+                    android:textColorHint="@color/walkman_text_secondary"
+                    android:textSize="15sp" />
+
+                <ImageButton
+                    android:id="@+id/search_pill_close"
+                    android:layout_width="36dp"
+                    android:layout_height="36dp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/drawer_close"
+                    android:padding="6dp"
+                    android:src="@drawable/ic_close"
+                    android:tint="@color/walkman_text_primary" />
+            </LinearLayout>
+        </com.example.liquidglass.LiquidGlassView>
+    </FrameLayout>
+
+    <!-- Right Circle: Search (66dp x 66dp) -->
+    <FrameLayout
+        android:id="@+id/right_circle_container"
+        android:layout_width="@dimen/walkman_circle_size"
+        android:layout_height="@dimen/walkman_circle_size"
+        android:layout_marginStart="@dimen/walkman_chrome_gap"
+        android:clipChildren="false"
+        android:clipToPadding="false">
+
+        <View
+            android:id="@+id/right_circle_shadow"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <com.example.liquidglass.LiquidGlassView
+            android:id="@+id/right_circle_glass"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:clickable="true"
+            android:focusable="true">
+
+            <ImageView
+                android:id="@+id/right_circle_icon"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_gravity="center"
+                android:contentDescription="@string/action_search"
+                android:src="@drawable/ic_search"
+                android:tint="@color/walkman_text_primary" />
+        </com.example.liquidglass.LiquidGlassView>
+    </FrameLayout>
+</LinearLayout>

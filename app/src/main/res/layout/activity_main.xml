@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<androidx.drawerlayout.widget.DrawerLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/drawer_layout"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@color/walkman_bg_canvas">
+
+    <!-- Main Root Content + Persistent Floating Pill -->
+    <FrameLayout
+        android:id="@+id/root_container"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false">
+
+        <!-- Backdrop source for LiquidGlass & Drawer Blur -->
+        <FrameLayout
+            android:id="@+id/main_backdrop_source"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/walkman_bg_canvas">
+
+            <FrameLayout
+                android:id="@+id/main_content_container"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+        </FrameLayout>
+
+        <!-- Persistent GAW 2.0 Floating Chrome -->
+        <include
+            android:id="@+id/floating_chrome"
+            layout="@layout/view_walkman_floating_chrome" />
+    </FrameLayout>
+
+    <!-- Xperia Blurred Drawer Panel (280dp) -->
+    <FrameLayout
+        android:id="@+id/drawer_panel"
+        android:layout_width="280dp"
+        android:layout_height="match_parent"
+        android:layout_gravity="start">
+
+        <LinearLayout
+            android:id="@+id/drawer_navigation_view"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:orientation="vertical"
+            android:paddingTop="68dp"
+            android:paddingBottom="24dp">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/drawer_menu_list"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:clipToPadding="false"
+                android:paddingTop="8dp" />
+        </LinearLayout>
+    </FrameLayout>
+</androidx.drawerlayout.widget.DrawerLayout>

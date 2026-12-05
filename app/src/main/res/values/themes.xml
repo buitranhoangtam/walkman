@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Walkman" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="android:windowBackground">@color/walkman_bg_canvas</item>
+        <item name="android:colorBackground">@color/walkman_bg_canvas</item>
+        <item name="android:statusBarColor">@android:color/transparent</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="colorPrimary">@color/walkman_accent_cyan</item>
+        <item name="colorSurface">@color/walkman_surface_card</item>
+        <item name="android:fontFamily">@font/sf</item>
+    </style>
+</resources>

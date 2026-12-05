@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="walkman_bg_canvas">#121316</color>
+    <color name="walkman_surface_card">#1D1F24</color>
+    <color name="walkman_surface_elevated">#25272B</color>
+    <color name="walkman_border_subtle">#2E323A</color>
+    <color name="walkman_text_primary">#F4F6F8</color>
+    <color name="walkman_text_secondary">#9AA2AE</color>
+    <color name="walkman_accent_cyan">#33C9DC</color>
+    <color name="walkman_accent_teal_pill">#1D4952</color>
+    <color name="walkman_accent_purple">#6C5CE7</color>
+    <color name="walkman_drawer_scrim">#33000000</color>
+    <color name="walkman_pill_dark">#D925272B</color>
+</resources>
