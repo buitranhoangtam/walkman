@@ -21,11 +21,11 @@ object TrackActionsHelper {
         val isFav = track.id in prefs.favoriteTrackIds
 
         val options = arrayOf(
-            "Phát tiếp theo",
-            "Thêm vào hàng đợi",
-            "Thêm vào danh sách phát",
-            if (isFav) "Bỏ khỏi Yêu thích" else "Thêm vào Yêu thích",
-            "Thông tin bài hát",
+            "Play next",
+            "Add to queue",
+            "Add to playlist",
+            if (isFav) "Remove from Favorites" else "Add to Favorites",
+            "Track info",
         )
 
         AlertDialog.Builder(context)
@@ -34,18 +34,18 @@ object TrackActionsHelper {
                 when (which) {
                     0 -> {
                         app.playbackController.playNext(track)
-                        Toast.makeText(context, "Sẽ phát tiếp theo: ${track.title}", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Playing next: ${track.title}", Toast.LENGTH_SHORT).show()
                     }
                     1 -> {
                         app.playbackController.addToQueue(track)
-                        Toast.makeText(context, "Đã thêm vào hàng đợi", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, "Added to play queue", Toast.LENGTH_SHORT).show()
                     }
                     2 -> showAddToPlaylistDialog(context, track, onLibraryMutated)
                     3 -> {
                         val added = prefs.toggleFavorite(track.id)
                         Toast.makeText(
                             context,
-                            if (added) "Đã thêm vào Yêu thích" else "Đã bỏ khỏi Yêu thích",
+                            if (added) "Added to Favorites" else "Removed from Favorites",
                             Toast.LENGTH_SHORT
                         ).show()
                         onLibraryMutated()
@@ -63,20 +63,20 @@ object TrackActionsHelper {
     ) {
         val app = context.applicationContext as WalkmanApp
         val input = EditText(context).apply {
-            hint = "Tên danh sách phát"
+            hint = "Playlist name"
             setPadding(48, 28, 48, 28)
         }
         AlertDialog.Builder(context)
-            .setTitle("Tạo danh sách phát mới")
+            .setTitle("Create new playlist")
             .setView(input)
-            .setPositiveButton("Tạo") { _, _ ->
+            .setPositiveButton("Create") { _, _ ->
                 val name = input.text?.toString().orEmpty().trim()
                 if (name.isNotEmpty()) {
                     val pl = app.preferences.createPlaylist(name)
                     if (initialTrack != null) {
                         app.preferences.addTrackToPlaylist(pl.id, initialTrack.id)
                     }
-                    Toast.makeText(context, "Đã tạo \"$name\"", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Created \"$name\"", Toast.LENGTH_SHORT).show()
                     onCreated()
                 }
             }
@@ -91,17 +91,17 @@ object TrackActionsHelper {
     ) {
         val app = context.applicationContext as WalkmanApp
         val playlists = app.preferences.playlists.filter { it.id != "recently_added" }
-        val names = playlists.map { it.name }.toTypedArray() + "+ Tạo danh sách phát mới"
+        val names = playlists.map { it.name }.toTypedArray() + "+ Create new playlist"
 
         AlertDialog.Builder(context)
-            .setTitle("Thêm vào danh sách phát")
+            .setTitle("Add to playlist")
             .setItems(names) { _, which ->
                 if (which == playlists.size) {
                     showCreatePlaylistDialog(context, track, onLibraryMutated)
                 } else {
                     val chosen = playlists[which]
                     app.preferences.addTrackToPlaylist(chosen.id, track.id)
-                    Toast.makeText(context, "Đã thêm vào \"${chosen.name}\"", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, "Added to \"${chosen.name}\"", Toast.LENGTH_SHORT).show()
                     onLibraryMutated()
                 }
             }
@@ -111,17 +111,17 @@ object TrackActionsHelper {
     private fun showTrackInfoDialog(context: Context, track: Track) {
         val sec = (track.durationMs / 1000L).coerceAtLeast(0L)
         val duration = String.format(Locale.US, "%d:%02d", sec / 60L, sec % 60L)
-        val source = if (track.source == TrackSource.GOOGLE_DRIVE) "Google Drive" else "Bộ nhớ máy"
+        val source = if (track.source == TrackSource.GOOGLE_DRIVE) "Google Drive" else "Local storage"
         val message = buildString {
-            appendLine("Tên bài: ${track.title}")
-            appendLine("Nghệ sĩ: ${track.artist}")
+            appendLine("Title: ${track.title}")
+            appendLine("Artist: ${track.artist}")
             appendLine("Album: ${track.album}")
-            appendLine("Thời lượng: $duration")
-            appendLine("Thư mục: ${track.folderPath}")
-            append("Nguồn: $source")
+            appendLine("Duration: $duration")
+            appendLine("Folder: ${track.folderPath}")
+            append("Source: $source")
         }
         AlertDialog.Builder(context)
-            .setTitle("Thông tin bài hát")
+            .setTitle("Track info")
             .setMessage(message)
             .setPositiveButton(android.R.string.ok, null)
             .show()

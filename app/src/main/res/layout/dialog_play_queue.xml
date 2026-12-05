@@ -14,7 +14,7 @@
         android:paddingStart="18dp"
         android:paddingEnd="18dp"
         android:paddingBottom="10dp"
-        android:text="Hàng đợi phát"
+        android:text="Play queue"
         android:textColor="@color/walkman_text_primary"
         android:textSize="18sp"
         android:textStyle="bold" />

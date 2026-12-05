@@ -1,10 +1,12 @@
 package com.sonyericsson.music.ui.player
 
+import android.graphics.Bitmap
+import android.graphics.RenderEffect
+import android.graphics.Shader
 import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
+import android.os.Build
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
 import android.view.GestureDetector
 import android.view.LayoutInflater
 import android.view.MotionEvent
@@ -26,8 +28,9 @@ import com.sonyericsson.music.R
 import com.sonyericsson.music.WalkmanApp
 import com.sonyericsson.music.databinding.FragmentNowPlayingBinding
 import com.sonyericsson.music.model.PlaybackState
-import com.sonyericsson.music.model.RepeatMode
+import com.sonyericsson.music.model.TrackSource
 import com.sonyericsson.music.playback.PlaybackController
+import com.sonyericsson.ui.XperiaAvatarArtworkHelper
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
@@ -39,35 +42,9 @@ class NowPlayingFragment : Fragment() {
     private var isSeeking = false
     private var lastTrackId: Long? = null
     private var lastTrackIndex: Int = -1
-    private var lastIsPlaying: Boolean? = null
     private var pendingDirection: Int = 0 // 1 = forward, -1 = back
 
-    private val animHandler = Handler(Looper.getMainLooper())
-    private var morphRunnable: Runnable? = null
-
     var onOpenEqualizer: (() -> Unit)? = null
-
-    private val playPauseFrames = intArrayOf(
-        R.drawable.play_pause_00001,
-        R.drawable.play_pause_00002,
-        R.drawable.play_pause_00003,
-        R.drawable.play_pause_00004,
-        R.drawable.play_pause_00005,
-        R.drawable.play_pause_00006,
-        R.drawable.play_pause_00007,
-        R.drawable.play_pause_00008,
-        R.drawable.play_pause_00009,
-        R.drawable.play_pause_00010,
-        R.drawable.play_pause_00011,
-        R.drawable.play_pause_00012,
-        R.drawable.play_pause_00013,
-        R.drawable.play_pause_00014,
-        R.drawable.play_pause_00015,
-        R.drawable.play_pause_00016,
-        R.drawable.play_pause_00017,
-        R.drawable.play_pause_00018,
-        R.drawable.play_pause_00019,
-    )
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -84,18 +61,12 @@ class NowPlayingFragment : Fragment() {
         val controller = app.playbackController
 
         setupArtworkSwitcher()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            binding.nowPlayingBlurBg.setRenderEffect(
+                RenderEffect.createBlurEffect(90f, 90f, Shader.TileMode.CLAMP)
+            )
+        }
 
-        binding.nowPlayingPlayPause.setOnClickListener { controller.togglePlayPause() }
-        binding.nowPlayingNext.setOnClickListener {
-            pendingDirection = 1
-            controller.next()
-        }
-        binding.nowPlayingPrev.setOnClickListener {
-            pendingDirection = -1
-            controller.previous()
-        }
-        binding.nowPlayingShuffle.setOnClickListener { controller.toggleShuffle() }
-        binding.nowPlayingRepeat.setOnClickListener { controller.cycleRepeatMode() }
         binding.nowPlayingEqBtn.setOnClickListener { onOpenEqualizer?.invoke() }
         binding.nowPlayingQueueBtn.setOnClickListener {
             PlayQueueBottomSheet().show(childFragmentManager, "play_queue")
@@ -132,6 +103,10 @@ class NowPlayingFragment : Fragment() {
         }
     }
 
+    fun markNextTransitionDirection(direction: Int) {
+        pendingDirection = direction
+    }
+
     private fun setupArtworkSwitcher() {
         binding.nowPlayingArtworkSwitcher.setFactory {
             ImageView(requireContext()).apply {
@@ -140,7 +115,6 @@ class NowPlayingFragment : Fragment() {
                     ViewGroup.LayoutParams.MATCH_PARENT,
                 )
                 scaleType = ImageView.ScaleType.FIT_CENTER
-                setImageResource(R.drawable.musicplayer_library_default_album)
             }
         }
     }
@@ -175,40 +149,13 @@ class NowPlayingFragment : Fragment() {
         }
     }
 
-    private fun animatePlayPauseMorph(isPlaying: Boolean) {
-        val prev = lastIsPlaying
-        lastIsPlaying = isPlaying
-        if (prev == null) {
-            binding.nowPlayingPlayPause.setImageResource(
-                if (isPlaying) playPauseFrames.last() else playPauseFrames.first()
-            )
-            return
-        }
-        if (prev == isPlaying) return
-
-        morphRunnable?.let { animHandler.removeCallbacks(it) }
-        val indices = if (isPlaying) playPauseFrames.indices else playPauseFrames.indices.reversed()
-        val iterator = indices.iterator()
-        val runnable = object : Runnable {
-            override fun run() {
-                if (_binding == null || !iterator.hasNext()) return
-                binding.nowPlayingPlayPause.setImageResource(playPauseFrames[iterator.next()])
-                if (iterator.hasNext()) {
-                    animHandler.postDelayed(this, 12L)
-                }
-            }
-        }
-        morphRunnable = runnable
-        animHandler.post(runnable)
-    }
-
     private fun updateFavoriteIcon(isFavorite: Boolean) {
         val cyan = ContextCompat.getColor(requireContext(), R.color.walkman_accent_cyan)
-        val muted = ContextCompat.getColor(requireContext(), R.color.walkman_text_secondary)
+        val white = ContextCompat.getColor(requireContext(), android.R.color.white)
         binding.nowPlayingFavoriteBtn.setImageResource(
             if (isFavorite) R.drawable.ic_favorite else R.drawable.ic_favorite_border
         )
-        binding.nowPlayingFavoriteBtn.setColorFilter(if (isFavorite) cyan else muted)
+        binding.nowPlayingFavoriteBtn.setColorFilter(if (isFavorite) cyan else white)
     }
 
     private fun renderState(state: PlaybackState) {
@@ -218,34 +165,17 @@ class NowPlayingFragment : Fragment() {
             binding.nowPlayingTitle.setText(R.string.no_track_playing)
             binding.nowPlayingArtist.text = ""
             binding.nowPlayingAlbum.text = ""
-            (binding.nowPlayingArtworkSwitcher.currentView as? ImageView)
-                ?.setImageResource(R.drawable.musicplayer_library_default_album)
+            val fallback = generateSquareGawBitmap("Walkman")
+            applyArtworkAndBlurredBackground(fallback)
             updateFavoriteIcon(false)
-            animatePlayPauseMorph(false)
             return
         }
 
         updateFavoriteIcon(track.id in app.preferences.favoriteTrackIds)
         binding.nowPlayingTitle.text = track.title
         binding.nowPlayingArtist.text = track.artist
-        binding.nowPlayingAlbum.text = track.album
-        animatePlayPauseMorph(state.isPlaying)
-
-        binding.nowPlayingShuffle.setImageResource(
-            if (state.shuffleEnabled) {
-                R.drawable.music_playview_shuffle_on_selector
-            } else {
-                R.drawable.music_playview_shuffle_off_selector
-            }
-        )
-
-        binding.nowPlayingRepeat.setImageResource(
-            when (state.repeatMode) {
-                RepeatMode.ALL -> R.drawable.music_playview_repeat_all_selector
-                RepeatMode.ONE -> R.drawable.music_playview_repeat_one_selector
-                RepeatMode.OFF -> R.drawable.music_playview_repeat_off_selector
-            }
-        )
+        binding.nowPlayingAlbum.text =
+            if (track.source == TrackSource.GOOGLE_DRIVE) "Google Drive" else track.album
 
         val duration = state.durationMs.toInt().coerceAtLeast(1)
         binding.nowPlayingSeekbar.max = duration
@@ -259,7 +189,7 @@ class NowPlayingFragment : Fragment() {
             binding.nowPlayingTimerBadge.visibility = View.VISIBLE
             binding.nowPlayingTimerBadge.text = "Sleep: ${formatMs(state.sleepTimerRemainingMs)}"
         } else {
-            binding.nowPlayingTimerBadge.visibility = View.GONE
+            binding.nowPlayingTimerBadge.visibility = View.INVISIBLE
         }
 
         if (lastTrackId != track.id) {
@@ -290,16 +220,15 @@ class NowPlayingFragment : Fragment() {
                 binding.nowPlayingArtworkSwitcher.outAnimation = null
             }
 
-            loadArtworkWithAnimation(track.artworkUri)
+            loadArtworkOrGaw(track.title, track.artworkUri)
         }
     }
 
-    private fun loadArtworkWithAnimation(artworkUri: android.net.Uri?) {
+    private fun loadArtworkOrGaw(title: String, artworkUri: android.net.Uri?) {
         val ctx = requireContext()
+        val gawFallback = generateSquareGawBitmap(title)
         if (artworkUri == null) {
-            binding.nowPlayingArtworkSwitcher.setImageResource(R.drawable.musicplayer_library_default_album)
-            val base = ContextCompat.getColor(ctx, R.color.walkman_bg_canvas)
-            binding.nowPlayingRoot.setBackgroundColor(base)
+            applyArtworkAndBlurredBackground(gawFallback)
             return
         }
 
@@ -309,27 +238,47 @@ class NowPlayingFragment : Fragment() {
             .target(
                 onSuccess = { drawable ->
                     if (_binding == null) return@target
-                    binding.nowPlayingArtworkSwitcher.setImageDrawable(drawable)
-                    val bmp = (drawable as? BitmapDrawable)?.bitmap ?: return@target
-                    Palette.from(bmp).generate { palette ->
-                        if (_binding == null) return@generate
-                        val base = ContextCompat.getColor(ctx, R.color.walkman_bg_canvas)
-                        val dominant = palette?.getDarkMutedColor(base)
-                            ?: palette?.getDarkVibrantColor(base)
-                            ?: base
-                        binding.nowPlayingRoot.background = GradientDrawable(
-                            GradientDrawable.Orientation.TOP_BOTTOM,
-                            intArrayOf(dominant, base),
-                        )
+                    val bmp = (drawable as? BitmapDrawable)?.bitmap
+                    if (bmp != null) {
+                        applyArtworkAndBlurredBackground(bmp)
+                    } else {
+                        binding.nowPlayingArtworkSwitcher.setImageDrawable(drawable)
+                        binding.nowPlayingBlurBg.setImageDrawable(drawable)
                     }
                 },
                 onError = {
                     if (_binding == null) return@target
-                    binding.nowPlayingArtworkSwitcher.setImageResource(R.drawable.musicplayer_library_default_album)
+                    applyArtworkAndBlurredBackground(gawFallback)
                 },
             )
             .build()
         ctx.imageLoader.enqueue(request)
+    }
+
+    private fun generateSquareGawBitmap(label: String): Bitmap {
+        val sizePx = (320 * resources.displayMetrics.density).toInt().coerceAtLeast(512)
+        return XperiaAvatarArtworkHelper.generateArtwork(label, sizePx)
+    }
+
+    private fun applyArtworkAndBlurredBackground(bitmap: Bitmap) {
+        if (_binding == null) return
+        val drawable = BitmapDrawable(resources, bitmap)
+        binding.nowPlayingArtworkSwitcher.setImageDrawable(drawable)
+        binding.nowPlayingBlurBg.setImageBitmap(bitmap)
+
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
+            Palette.from(bitmap).generate { palette ->
+                if (_binding == null) return@generate
+                val base = ContextCompat.getColor(requireContext(), R.color.walkman_bg_canvas)
+                val dominant = palette?.getDarkMutedColor(base)
+                    ?: palette?.getDarkVibrantColor(base)
+                    ?: base
+                binding.nowPlayingRoot.background = GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    intArrayOf(dominant, base),
+                )
+            }
+        }
     }
 
     private fun formatMs(ms: Long): String {
@@ -340,7 +289,6 @@ class NowPlayingFragment : Fragment() {
     }
 
     override fun onDestroyView() {
-        morphRunnable?.let { animHandler.removeCallbacks(it) }
         super.onDestroyView()
         _binding = null
     }

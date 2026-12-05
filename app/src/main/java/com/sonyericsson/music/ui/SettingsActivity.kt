@@ -69,7 +69,7 @@ class SettingsActivity : AppCompatActivity() {
                 ?.let { pref ->
                     val remaining = app.playbackController.state.value.sleepTimerRemainingMs
                     if (remaining > 0L) {
-                        pref.summary = "Còn ${(remaining / 60_000L) + 1} phút"
+                        pref.summary = "${(remaining / 60_000L) + 1} min left"
                     }
                     pref.setOnPreferenceClickListener {
                         showSleepTimerDialog(app, pref)
@@ -85,7 +85,7 @@ class SettingsActivity : AppCompatActivity() {
         }
 
         private fun showSleepTimerDialog(app: WalkmanApp, pref: Preference) {
-            val labels = arrayOf("Tắt", "15 phút", "30 phút", "45 phút", "60 phút")
+            val labels = arrayOf("Off", "15 minutes", "30 minutes", "45 minutes", "60 minutes")
             val minutes = intArrayOf(0, 15, 30, 45, 60)
             AlertDialog.Builder(requireContext())
                 .setTitle(R.string.setting_sleep_timer_title)
@@ -95,7 +95,7 @@ class SettingsActivity : AppCompatActivity() {
                     pref.summary = if (min == 0) {
                         getString(R.string.setting_sleep_timer_off)
                     } else {
-                        "Đã đặt ${labels[which]}"
+                        "Set to ${labels[which]}"
                     }
                 }
                 .show()

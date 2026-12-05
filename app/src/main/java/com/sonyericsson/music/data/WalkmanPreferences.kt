@@ -98,7 +98,7 @@ class WalkmanPreferences(context: Context) {
     }
 
     fun createPlaylist(name: String): Playlist {
-        val trimmed = name.trim().ifEmpty { "Playlist mới" }
+        val trimmed = name.trim().ifEmpty { "New playlist" }
         val created = Playlist(
             id = "pl_${System.currentTimeMillis()}",
             name = trimmed,

@@ -27,7 +27,7 @@
         android:paddingTop="4dp"
         android:paddingEnd="8dp"
         android:paddingBottom="4dp"
-        android:text="Xem tất cả"
+        android:text="See all"
         android:textColor="@color/walkman_accent_cyan"
         android:textSize="13sp"
         android:textStyle="bold" />

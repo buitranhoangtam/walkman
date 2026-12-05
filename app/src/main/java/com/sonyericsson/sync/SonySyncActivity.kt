@@ -48,13 +48,13 @@ class SonySyncActivity : AppCompatActivity() {
                     override fun onSuccess(email: String, token: String) {
                         runOnUiThread {
                             refreshAccountUi()
-                            Toast.makeText(this@SonySyncActivity, "Đã kết nối: $email", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(this@SonySyncActivity, "Connected: $email", Toast.LENGTH_SHORT).show()
                         }
                     }
 
                     override fun onFailure(error: String) {
                         runOnUiThread {
-                            Toast.makeText(this@SonySyncActivity, "Lỗi đăng nhập: $error", Toast.LENGTH_LONG).show()
+                            Toast.makeText(this@SonySyncActivity, "Sign-in error: $error", Toast.LENGTH_LONG).show()
                         }
                     }
                 })
@@ -71,11 +71,11 @@ class SonySyncActivity : AppCompatActivity() {
     private fun refreshAccountUi() {
         val loggedIn = authManager.isSignedIn
         binding.syncAccountStatus.text = if (loggedIn) {
-            "Đã kết nối: ${authManager.userEmail}"
+            "Connected: ${authManager.userEmail}"
         } else {
-            "Chưa đăng nhập Google"
+            "Not signed in to Google"
         }
-        binding.syncAuthBtn.text = if (loggedIn) "Đăng xuất" else "Đăng nhập Google"
+        binding.syncAuthBtn.text = if (loggedIn) "Sign out" else "Sign in with Google"
         binding.syncNowBtn.isEnabled = loggedIn
     }
 
@@ -83,7 +83,7 @@ class SonySyncActivity : AppCompatActivity() {
         val prefs = (application as WalkmanApp).preferences
         val driveClient = SonyDriveApiClient.getInstance()
         binding.syncNowBtn.isEnabled = false
-        binding.syncLastStatus.text = "Đang tải dữ liệu từ Google Drive…"
+        binding.syncLastStatus.text = "Downloading data from Google Drive…"
 
         driveClient.downloadJsonFile(
             this,
@@ -108,12 +108,12 @@ class SonySyncActivity : AppCompatActivity() {
                                 authManager.updateLastSyncInfo(count)
                                 binding.syncNowBtn.isEnabled = authManager.isSignedIn
                                 binding.syncLastStatus.text =
-                                    "Đồng bộ thành công ($count playlist, cài đặt EQ & yêu thích)."
+                                    "Sync complete ($count playlists, EQ & favorites)."
                             }
 
                             override fun onError(error: String) {
                                 binding.syncNowBtn.isEnabled = authManager.isSignedIn
-                                binding.syncLastStatus.text = "Lỗi upload: $error"
+                                binding.syncLastStatus.text = "Upload error: $error"
                             }
                         }
                     )
@@ -121,7 +121,7 @@ class SonySyncActivity : AppCompatActivity() {
 
                 override fun onError(error: String) {
                     binding.syncNowBtn.isEnabled = authManager.isSignedIn
-                    binding.syncLastStatus.text = "Lỗi tải xuống: $error"
+                    binding.syncLastStatus.text = "Download error: $error"
                 }
             }
         )

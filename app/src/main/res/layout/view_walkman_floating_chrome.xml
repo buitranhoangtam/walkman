@@ -44,7 +44,7 @@
         </com.example.liquidglass.LiquidGlassView>
     </FrameLayout>
 
-    <!-- Center Pill: Mini-player OR Expanded Search -->
+    <!-- Center Pill: Mini-player OR Player Controls (5 buttons) OR Expanded Search -->
     <FrameLayout
         android:id="@+id/center_pill_container"
         android:layout_width="0dp"
@@ -63,7 +63,7 @@
             android:layout_width="match_parent"
             android:layout_height="match_parent">
 
-            <!-- Mini-player Mode -->
+            <!-- Mode 1: Mini-player -->
             <LinearLayout
                 android:id="@+id/mini_player_content"
                 android:layout_width="match_parent"
@@ -85,7 +85,7 @@
                         android:layout_height="40dp"
                         android:layout_gravity="center"
                         android:scaleType="centerCrop"
-                        android:src="@drawable/ic_music_note" />
+                        android:src="@drawable/miniplayer_default_album_art" />
 
                     <com.sonyericsson.music.ui.chrome.CircularProgressRingView
                         android:id="@+id/mini_player_progress"
@@ -135,7 +135,69 @@
                     android:tint="@color/walkman_text_primary" />
             </LinearLayout>
 
-            <!-- Expanded Search Mode -->
+            <!-- Mode 2: Now Playing 5-Button Controls inside Pill -->
+            <LinearLayout
+                android:id="@+id/player_pill_content"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:gravity="center"
+                android:orientation="horizontal"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
+                android:visibility="gone">
+
+                <ImageButton
+                    android:id="@+id/pill_player_shuffle"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/action_shuffle"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/music_playview_shuffle_off_selector" />
+
+                <ImageButton
+                    android:id="@+id/pill_player_prev"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/action_prev"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/music_playview_previous_selector" />
+
+                <ImageButton
+                    android:id="@+id/pill_player_play_pause"
+                    android:layout_width="0dp"
+                    android:layout_height="54dp"
+                    android:layout_weight="1.15"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/action_play_pause"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/play_pause_00001" />
+
+                <ImageButton
+                    android:id="@+id/pill_player_next"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/action_next"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/music_playview_next_selector" />
+
+                <ImageButton
+                    android:id="@+id/pill_player_repeat"
+                    android:layout_width="0dp"
+                    android:layout_height="48dp"
+                    android:layout_weight="1"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:contentDescription="@string/action_repeat"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/music_playview_repeat_off_selector" />
+            </LinearLayout>
+
+            <!-- Mode 3: Expanded Search -->
             <LinearLayout
                 android:id="@+id/search_pill_content"
                 android:layout_width="match_parent"

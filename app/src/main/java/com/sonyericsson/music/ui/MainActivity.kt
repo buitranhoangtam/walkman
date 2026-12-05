@@ -22,6 +22,7 @@ import com.sonyericsson.music.R
 import com.sonyericsson.music.WalkmanApp
 import com.sonyericsson.music.databinding.ActivityMainBinding
 import com.sonyericsson.music.model.LibrarySection
+import com.sonyericsson.music.ui.chrome.ChromeMode
 import com.sonyericsson.music.ui.chrome.WalkmanFloatingChromeController
 import com.sonyericsson.music.ui.library.LibraryFragment
 import com.sonyericsson.music.ui.player.EqualizerFragment
@@ -108,6 +109,18 @@ class MainActivity : AppCompatActivity() {
             onHamburgerOrBackClick = { handleLeftCircleClick() },
             onMiniPlayerClick = { openNowPlaying() },
             onPlayPauseClick = { app.playbackController.togglePlayPause() },
+            onNextClick = {
+                (supportFragmentManager.findFragmentById(R.id.main_content_container) as? NowPlayingFragment)
+                    ?.markNextTransitionDirection(1)
+                app.playbackController.next()
+            },
+            onPrevClick = {
+                (supportFragmentManager.findFragmentById(R.id.main_content_container) as? NowPlayingFragment)
+                    ?.markNextTransitionDirection(-1)
+                app.playbackController.previous()
+            },
+            onShuffleClick = { app.playbackController.toggleShuffle() },
+            onRepeatClick = { app.playbackController.cycleRepeatMode() },
             onSearchQueryChanged = { query -> libraryFragment.setSearchQuery(query) },
             onSearchStateChanged = { /* LibraryFragment automatically filters on query */ },
         )
@@ -211,6 +224,12 @@ class MainActivity : AppCompatActivity() {
         val current = supportFragmentManager.findFragmentById(R.id.main_content_container)
         val inSubScreen = hasBackStack || current !is LibraryFragment
         chromeController.setBackMode(inSubScreen || isLibraryDrilled)
+
+        if (!chromeController.isSearchExpanded) {
+            chromeController.setMode(
+                if (current is NowPlayingFragment) ChromeMode.NOW_PLAYING else ChromeMode.MINI_PLAYER
+            )
+        }
     }
 
     private fun observePlaybackState() {

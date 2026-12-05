@@ -141,7 +141,7 @@ class LibraryFragment : Fragment() {
                     LibraryCardItem(
                         stableId = "album_${album.id}",
                         title = album.title,
-                        subtitle = "${album.artist} • ${album.trackCount} bài",
+                        subtitle = "${album.artist} • ${album.trackCount} tracks",
                         artworkUri = album.artworkUri,
                         payload = album,
                     )
@@ -152,7 +152,7 @@ class LibraryFragment : Fragment() {
                     LibraryCardItem(
                         stableId = "artist_${artist.name}",
                         title = artist.name,
-                        subtitle = "${artist.albumCount} album • ${artist.trackCount} bài",
+                        subtitle = "${artist.albumCount} albums • ${artist.trackCount} tracks",
                         artworkUri = artist.artworkUri,
                         payload = artist,
                     )
@@ -163,7 +163,7 @@ class LibraryFragment : Fragment() {
                     LibraryCardItem(
                         stableId = "folder_${folder.path}",
                         title = folder.name,
-                        subtitle = "${folder.trackCount} bài • ${folder.path}",
+                        subtitle = "${folder.trackCount} tracks • ${folder.path}",
                         payload = folder,
                     )
                 }
@@ -171,8 +171,8 @@ class LibraryFragment : Fragment() {
             LibrarySection.PLAYLISTS -> {
                 val createCard = LibraryCardItem(
                     stableId = "create_playlist_action",
-                    title = "+ Tạo danh sách phát mới",
-                    subtitle = "Tạo playlist cá nhân hóa",
+                    title = "+ Create new playlist",
+                    subtitle = "Create a custom playlist",
                     payload = CREATE_PLAYLIST_ACTION,
                 )
                 val playlistCards = app.preferences.playlists.map { pl ->
@@ -185,7 +185,7 @@ class LibraryFragment : Fragment() {
                     LibraryCardItem(
                         stableId = "playlist_${pl.id}",
                         title = pl.name,
-                        subtitle = "$count bài hát",
+                        subtitle = "$count tracks",
                         showMoreButton = isCustom,
                         payload = pl,
                     )
@@ -207,24 +207,24 @@ class LibraryFragment : Fragment() {
 
         val recentTracks = app.preferences.recentlyPlayedIds.mapNotNull { trackMap[it] }
         if (recentTracks.isNotEmpty()) {
-            entries.add(LibraryHeaderItem("hdr_recent", "Phát gần đây", TAG_RECENT))
+            entries.add(LibraryHeaderItem("hdr_recent", "Recently played", TAG_RECENT))
             recentTracks.take(4).forEach { entries.add(it.toCardItem("recent")) }
         }
 
         val newlyAdded = allTracks.sortedByDescending { it.dateAddedSec }
         if (newlyAdded.isNotEmpty()) {
-            entries.add(LibraryHeaderItem("hdr_new", "Mới thêm", TAG_NEW))
+            entries.add(LibraryHeaderItem("hdr_new", "Newly added", TAG_NEW))
             newlyAdded.take(4).forEach { entries.add(it.toCardItem("new")) }
         }
 
         val favTracks = allTracks.filter { it.id in app.preferences.favoriteTrackIds }
         if (favTracks.isNotEmpty()) {
-            entries.add(LibraryHeaderItem("hdr_fav", "Yêu thích", TAG_FAV))
+            entries.add(LibraryHeaderItem("hdr_fav", "Favorites", TAG_FAV))
             favTracks.take(4).forEach { entries.add(it.toCardItem("fav")) }
         }
 
         if (allTracks.isNotEmpty()) {
-            entries.add(LibraryHeaderItem("hdr_all", "Tất cả bài hát", TAG_ALL_SONGS))
+            entries.add(LibraryHeaderItem("hdr_all", "All songs", TAG_ALL_SONGS))
             allTracks.take(15).forEach { entries.add(it.toCardItem("home_all")) }
         }
         return entries
@@ -234,9 +234,9 @@ class LibraryFragment : Fragment() {
         val app = requireActivity().application as WalkmanApp
         val trackMap = allTracks.associateBy { it.id }
         when (header.actionTag) {
-            TAG_RECENT -> openDrill("Phát gần đây", app.preferences.recentlyPlayedIds.mapNotNull { trackMap[it] })
-            TAG_NEW -> openDrill("Mới thêm", allTracks.sortedByDescending { it.dateAddedSec }.take(30))
-            TAG_FAV -> openDrill("Yêu thích", allTracks.filter { it.id in app.preferences.favoriteTrackIds })
+            TAG_RECENT -> openDrill("Recently played", app.preferences.recentlyPlayedIds.mapNotNull { trackMap[it] })
+            TAG_NEW -> openDrill("Newly added", allTracks.sortedByDescending { it.dateAddedSec }.take(30))
+            TAG_FAV -> openDrill("Favorites", allTracks.filter { it.id in app.preferences.favoriteTrackIds })
             TAG_ALL_SONGS -> setSection(LibrarySection.SONGS)
         }
     }
@@ -292,7 +292,7 @@ class LibraryFragment : Fragment() {
             is Playlist -> {
                 AlertDialog.Builder(requireContext())
                     .setTitle(data.name)
-                    .setItems(arrayOf("Xóa danh sách phát")) { _, _ ->
+                    .setItems(arrayOf("Delete playlist")) { _, _ ->
                         app.preferences.deletePlaylist(data.id)
                         renderList()
                     }

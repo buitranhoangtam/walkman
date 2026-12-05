@@ -1,55 +1,55 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Walkman</string>
-    <string name="settings_title">Cài đặt</string>
+    <string name="settings_title">Settings</string>
     <string name="sync_title">Xperia Sync</string>
-    <string name="search_hint">Tìm bài hát, nghệ sĩ, album…</string>
-    <string name="no_track_playing">Chưa phát nhạc</string>
-    <string name="tap_to_play">Chạm để chọn bài hát</string>
-    <string name="drawer_open">Mở menu</string>
-    <string name="drawer_close">Đóng menu</string>
-    <string name="action_search">Tìm kiếm</string>
-    <string name="action_play_pause">Phát / Tạm dừng</string>
-    <string name="action_next">Bài tiếp theo</string>
-    <string name="action_prev">Bài trước</string>
-    <string name="action_shuffle">Phát ngẫu nhiên</string>
-    <string name="action_repeat">Lặp lại</string>
-    <string name="action_equalizer">Bộ chỉnh âm</string>
-    <string name="action_sleep_timer">Hẹn giờ tắt nhạc</string>
+    <string name="search_hint">Search songs, artists, albums…</string>
+    <string name="no_track_playing">No track playing</string>
+    <string name="tap_to_play">Tap a track to play</string>
+    <string name="drawer_open">Open menu</string>
+    <string name="drawer_close">Close menu</string>
+    <string name="action_search">Search</string>
+    <string name="action_play_pause">Play / Pause</string>
+    <string name="action_next">Next</string>
+    <string name="action_prev">Previous</string>
+    <string name="action_shuffle">Shuffle</string>
+    <string name="action_repeat">Repeat</string>
+    <string name="action_equalizer">Equalizer</string>
+    <string name="action_sleep_timer">Sleep timer</string>
 
     <!-- Sections -->
-    <string name="section_home">Thư viện của tôi</string>
-    <string name="section_playlists">Danh sách phát</string>
-    <string name="section_artists">Nghệ sĩ</string>
-    <string name="section_albums">Album</string>
-    <string name="section_songs">Bài hát</string>
-    <string name="section_folders">Thư mục</string>
+    <string name="section_home">My Library</string>
+    <string name="section_playlists">Playlists</string>
+    <string name="section_artists">Artists</string>
+    <string name="section_albums">Albums</string>
+    <string name="section_songs">Songs</string>
+    <string name="section_folders">Folders</string>
     <string name="section_cloud">Google Drive</string>
     <string name="section_equalizer">Sound enhancements</string>
-    <string name="section_settings">Cài đặt</string>
+    <string name="section_settings">Settings</string>
 
     <!-- Settings (Walkman 8.5.A.3.3) -->
-    <string name="music_settings_music_quality_header">Chất lượng nhạc</string>
+    <string name="music_settings_music_quality_header">Music quality</string>
     <string name="menu_clearaudioplus">ClearAudio+</string>
-    <string name="music_settings_clear_audio_description">Tự động tối ưu âm thanh theo chuẩn Sony</string>
-    <string name="menu_equalizer_ics">Hiệu ứng âm thanh</string>
-    <string name="music_settings_sound_enhancements_description">Equalizer, Clear Bass và hiệu ứng vòm</string>
+    <string name="music_settings_clear_audio_description">Optimize audio settings automatically</string>
+    <string name="menu_equalizer_ics">Sound enhancements</string>
+    <string name="music_settings_sound_enhancements_description">Equalizer, Clear Bass and surround sound</string>
 
-    <string name="music_settings_general_header">Chung</string>
-    <string name="setting_hardware_walkman_btn">Điều khiển lắc (Shake control)</string>
-    <string name="setting_shake_summary">Lắc máy để chuyển bài tiếp theo</string>
-    <string name="setting_pause_unplug_title">Tạm dừng khi rút tai nghe</string>
-    <string name="setting_pause_unplug_summary">Tự động dừng phát khi ngắt kết nối âm thanh</string>
-    <string name="setting_sleep_timer_title">Hẹn giờ tắt nhạc</string>
-    <string name="setting_sleep_timer_off">Đang tắt</string>
-    <string name="setting_show_cloud_title">Hiển thị nhạc Google Drive</string>
-    <string name="setting_show_cloud_summary">Hiển thị nguồn Google Drive trong thư viện</string>
+    <string name="music_settings_general_header">General</string>
+    <string name="setting_hardware_walkman_btn">Shake control</string>
+    <string name="setting_shake_summary">Shake device to skip to next track</string>
+    <string name="setting_pause_unplug_title">Pause on headset unplug</string>
+    <string name="setting_pause_unplug_summary">Pause playback when audio output disconnects</string>
+    <string name="setting_sleep_timer_title">Sleep timer</string>
+    <string name="setting_sleep_timer_off">Off</string>
+    <string name="setting_show_cloud_title">Show Google Drive music</string>
+    <string name="setting_show_cloud_summary">Include Google Drive audio files in library</string>
 
-    <string name="music_settings_service_settings_header">Dịch vụ &amp; Đồng bộ</string>
+    <string name="music_settings_service_settings_header">Service settings</string>
     <string name="setting_xperia_sync_title">Xperia Cloud Sync (Google Drive)</string>
-    <string name="setting_xperia_sync_summary">Đồng bộ playlist, yêu thích và cài đặt EQ</string>
+    <string name="setting_xperia_sync_summary">Sync playlists, favorites and EQ settings</string>
 
-    <string name="music_update_notification_setting_header">Giới thiệu</string>
-    <string name="setting_version_title">Phiên bản Walkman</string>
+    <string name="music_update_notification_setting_header">About</string>
+    <string name="setting_version_title">Walkman version</string>
     <string name="setting_version_summary">8.5.A.3.4 Reborn · GAW 2.0</string>
 </resources>

@@ -44,7 +44,7 @@ class PlayQueueBottomSheet : BottomSheetDialogFragment() {
         viewLifecycleOwner.lifecycleScope.launch {
             viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
                 controller.state.collect { state ->
-                    binding.queueSheetTitle.text = "Hàng đợi phát (${state.queue.size} bài)"
+                    binding.queueSheetTitle.text = "Play queue (${state.queue.size} tracks)"
                     val items = state.queue.mapIndexed { idx, track ->
                         val prefix = if (idx == state.currentIndex) "▶ " else "${idx + 1}. "
                         LibraryCardItem(

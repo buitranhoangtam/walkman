@@ -45,7 +45,7 @@
             android:id="@+id/sync_account_status"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="Chưa đăng nhập Google"
+            android:text="Not signed in to Google"
             android:textColor="@color/walkman_text_primary"
             android:textSize="16sp"
             android:textStyle="bold" />
@@ -55,7 +55,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:text="Đồng bộ playlist, bài yêu thích và EQ qua Google Drive (xperia_walkman_sync.json)"
+            android:text="Sync playlists, favorites and EQ via Google Drive (xperia_walkman_sync.json)"
             android:textColor="@color/walkman_text_secondary"
             android:textSize="13sp" />
 
@@ -71,14 +71,14 @@
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="8dp"
                 android:layout_weight="1"
-                android:text="Đăng nhập Google" />
+                android:text="Sign in with Google" />
 
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/sync_now_btn"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:text="Đồng bộ ngay" />
+                android:text="Sync now" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

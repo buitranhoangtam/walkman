@@ -4,6 +4,8 @@ import android.content.Context
 import android.graphics.Color
 import android.graphics.Outline
 import android.graphics.drawable.GradientDrawable
+import android.os.Handler
+import android.os.Looper
 import android.text.Editable
 import android.text.TextWatcher
 import android.view.View
@@ -19,8 +21,15 @@ import coil.transform.CircleCropTransformation
 import com.sonyericsson.music.R
 import com.sonyericsson.music.databinding.ViewWalkmanFloatingChromeBinding
 import com.sonyericsson.music.model.PlaybackState
+import com.sonyericsson.music.model.RepeatMode
 import com.sonyericsson.music.model.TrackSource
 import com.sonyericsson.ui.XperiaChrome
+
+enum class ChromeMode {
+    MINI_PLAYER,
+    NOW_PLAYING,
+    SEARCH,
+}
 
 class WalkmanFloatingChromeController(
     private val binding: ViewWalkmanFloatingChromeBinding,
@@ -28,14 +37,35 @@ class WalkmanFloatingChromeController(
     private val onHamburgerOrBackClick: () -> Unit,
     private val onMiniPlayerClick: () -> Unit,
     private val onPlayPauseClick: () -> Unit,
+    private val onNextClick: () -> Unit,
+    private val onPrevClick: () -> Unit,
+    private val onShuffleClick: () -> Unit,
+    private val onRepeatClick: () -> Unit,
     private val onSearchQueryChanged: (String) -> Unit,
     private val onSearchStateChanged: (Boolean) -> Unit,
 ) {
-    var isSearchExpanded: Boolean = false
+    var currentMode: ChromeMode = ChromeMode.MINI_PLAYER
         private set
+
+    val isSearchExpanded: Boolean
+        get() = currentMode == ChromeMode.SEARCH
 
     var isBackMode: Boolean = false
         private set
+
+    private var lastIsPlaying: Boolean? = null
+    private val animHandler = Handler(Looper.getMainLooper())
+    private var morphRunnable: Runnable? = null
+
+    private val playPauseFrames = intArrayOf(
+        R.drawable.play_pause_00001, R.drawable.play_pause_00002, R.drawable.play_pause_00003,
+        R.drawable.play_pause_00004, R.drawable.play_pause_00005, R.drawable.play_pause_00006,
+        R.drawable.play_pause_00007, R.drawable.play_pause_00008, R.drawable.play_pause_00009,
+        R.drawable.play_pause_00010, R.drawable.play_pause_00011, R.drawable.play_pause_00012,
+        R.drawable.play_pause_00013, R.drawable.play_pause_00014, R.drawable.play_pause_00015,
+        R.drawable.play_pause_00016, R.drawable.play_pause_00017, R.drawable.play_pause_00018,
+        R.drawable.play_pause_00019,
+    )
 
     init {
         setupGlassChrome()
@@ -46,7 +76,6 @@ class WalkmanFloatingChromeController(
         XperiaChrome.initializeHamburger(binding.leftCircleGlass)
         XperiaChrome.initializeGlass(binding.centerPillGlass, binding.rightCircleGlass)
 
-        // Bo tròn đồng tâm cho ảnh bìa bên trong Mini-player Pill
         binding.miniPlayerArt.outlineProvider = object : ViewOutlineProvider() {
             override fun getOutline(view: View, outline: Outline) {
                 outline.setOval(0, 0, view.width, view.height)
@@ -103,21 +132,19 @@ class WalkmanFloatingChromeController(
     }
 
     private fun setupListeners() {
-        binding.leftCircleGlass.setOnClickListener {
-            onHamburgerOrBackClick()
-        }
-        binding.miniPlayerContent.setOnClickListener {
-            onMiniPlayerClick()
-        }
-        binding.miniPlayerPlayPause.setOnClickListener {
-            onPlayPauseClick()
-        }
-        binding.rightCircleGlass.setOnClickListener {
-            setSearchExpanded(true)
-        }
-        binding.searchPillClose.setOnClickListener {
-            setSearchExpanded(false)
-        }
+        binding.leftCircleGlass.setOnClickListener { onHamburgerOrBackClick() }
+        binding.miniPlayerContent.setOnClickListener { onMiniPlayerClick() }
+        binding.miniPlayerPlayPause.setOnClickListener { onPlayPauseClick() }
+        binding.rightCircleGlass.setOnClickListener { setMode(ChromeMode.SEARCH) }
+        binding.searchPillClose.setOnClickListener { setMode(ChromeMode.MINI_PLAYER) }
+
+        // 5-button Player Pill listeners
+        binding.pillPlayerShuffle.setOnClickListener { onShuffleClick() }
+        binding.pillPlayerPrev.setOnClickListener { onPrevClick() }
+        binding.pillPlayerPlayPause.setOnClickListener { onPlayPauseClick() }
+        binding.pillPlayerNext.setOnClickListener { onNextClick() }
+        binding.pillPlayerRepeat.setOnClickListener { onRepeatClick() }
+
         binding.searchPillInput.addTextChangedListener(object : TextWatcher {
             override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
             override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
@@ -136,37 +163,58 @@ class WalkmanFloatingChromeController(
     }
 
     fun setSearchExpanded(expanded: Boolean) {
-        if (isSearchExpanded == expanded) return
-        isSearchExpanded = expanded
+        setMode(if (expanded) ChromeMode.SEARCH else ChromeMode.MINI_PLAYER)
+    }
+
+    fun setMode(mode: ChromeMode) {
+        if (currentMode == mode) return
+        val wasSearch = currentMode == ChromeMode.SEARCH
+        currentMode = mode
 
         val transition = AutoTransition().apply { duration = 220L }
         TransitionManager.beginDelayedTransition(binding.floatingChromeRow as ViewGroup, transition)
 
         val pillParams = binding.centerPillContainer.layoutParams
         pillParams.height = binding.root.resources.getDimensionPixelSize(
-            if (expanded) R.dimen.walkman_pill_search_height else R.dimen.walkman_pill_height
+            if (mode == ChromeMode.SEARCH) R.dimen.walkman_pill_search_height else R.dimen.walkman_pill_height
         )
         binding.centerPillContainer.layoutParams = pillParams
 
-        binding.leftCircleContainer.visibility = if (expanded) View.GONE else View.VISIBLE
-        binding.rightCircleContainer.visibility = if (expanded) View.GONE else View.VISIBLE
-        binding.miniPlayerContent.visibility = if (expanded) View.GONE else View.VISIBLE
-        binding.searchPillContent.visibility = if (expanded) View.VISIBLE else View.GONE
+        binding.leftCircleContainer.visibility = if (mode == ChromeMode.SEARCH) View.GONE else View.VISIBLE
+        binding.rightCircleContainer.visibility = if (mode == ChromeMode.MINI_PLAYER) View.VISIBLE else View.GONE
+
+        binding.miniPlayerContent.visibility = if (mode == ChromeMode.MINI_PLAYER) View.VISIBLE else View.GONE
+        binding.playerPillContent.visibility = if (mode == ChromeMode.NOW_PLAYING) View.VISIBLE else View.GONE
+        binding.searchPillContent.visibility = if (mode == ChromeMode.SEARCH) View.VISIBLE else View.GONE
 
         val imm = binding.root.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-        if (expanded) {
+        if (mode == ChromeMode.SEARCH) {
             binding.searchPillInput.requestFocus()
             imm.showSoftInput(binding.searchPillInput, InputMethodManager.SHOW_IMPLICIT)
-        } else {
+        } else if (wasSearch) {
             binding.searchPillInput.setText("")
             binding.searchPillInput.clearFocus()
             imm.hideSoftInputFromWindow(binding.searchPillInput.windowToken, 0)
         }
-        onSearchStateChanged(expanded)
+        onSearchStateChanged(mode == ChromeMode.SEARCH)
     }
 
     fun bindPlaybackState(state: PlaybackState) {
         val track = state.currentTrack
+        animatePillPlayPauseMorph(state.isPlaying)
+
+        binding.pillPlayerShuffle.setImageResource(
+            if (state.shuffleEnabled) R.drawable.music_playview_shuffle_on_selector
+            else R.drawable.music_playview_shuffle_off_selector
+        )
+        binding.pillPlayerRepeat.setImageResource(
+            when (state.repeatMode) {
+                RepeatMode.ALL -> R.drawable.music_playview_repeat_all_selector
+                RepeatMode.ONE -> R.drawable.music_playview_repeat_one_selector
+                RepeatMode.OFF -> R.drawable.music_playview_repeat_off_selector
+            }
+        )
+
         if (track == null) {
             binding.miniPlayerTitle.setText(R.string.no_track_playing)
             binding.miniPlayerSubtitle.setText(R.string.tap_to_play)
@@ -188,5 +236,32 @@ class WalkmanFloatingChromeController(
             error(R.drawable.miniplayer_default_album_art)
             transformations(CircleCropTransformation())
         }
+    }
+
+    private fun animatePillPlayPauseMorph(isPlaying: Boolean) {
+        val prev = lastIsPlaying
+        lastIsPlaying = isPlaying
+        if (prev == null) {
+            binding.pillPlayerPlayPause.setImageResource(
+                if (isPlaying) playPauseFrames.last() else playPauseFrames.first()
+            )
+            return
+        }
+        if (prev == isPlaying) return
+
+        morphRunnable?.let { animHandler.removeCallbacks(it) }
+        val indices = if (isPlaying) playPauseFrames.indices else playPauseFrames.indices.reversed()
+        val iterator = indices.iterator()
+        val runnable = object : Runnable {
+            override fun run() {
+                if (!iterator.hasNext()) return
+                binding.pillPlayerPlayPause.setImageResource(playPauseFrames[iterator.next()])
+                if (iterator.hasNext()) {
+                    animHandler.postDelayed(this, 12L)
+                }
+            }
+        }
+        morphRunnable = runnable
+        animHandler.post(runnable)
     }
 }
