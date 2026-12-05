@@ -70,6 +70,9 @@ class MainActivity : AppCompatActivity() {
             isLibraryDrilled = drilled
             updateChromeBackMode()
         }
+        libraryFragment.onSectionChanged = {
+            updateChromeBackMode()
+        }
 
         supportFragmentManager.addOnBackStackChangedListener {
             updateChromeBackMode()
@@ -96,8 +99,10 @@ class MainActivity : AppCompatActivity() {
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
             lastTopInset = sysBars.top
             val current = supportFragmentManager.findFragmentById(R.id.main_content_container)
+            val fullBleed = current is NowPlayingFragment ||
+                (current is LibraryFragment && libraryFragment.isHomeOverview())
             binding.mainContentContainer.updatePadding(
-                top = if (current is NowPlayingFragment) 0 else lastTopInset
+                top = if (fullBleed) 0 else lastTopInset
             )
 
             val chromeParams = binding.floatingChrome.floatingChromeRow.layoutParams
@@ -199,6 +204,9 @@ class MainActivity : AppCompatActivity() {
         binding.floatingChrome.miniPlayerArt.getLocationInWindow(miniArtLoc)
         val fragment = NowPlayingFragment().apply {
             onOpenEqualizer = { openEqualizer() }
+            onDragShrinkProgress = { progress ->
+                chromeController.updateDragToMiniProgress(progress)
+            }
             onStartShrinkDismiss = {
                 chromeController.setBackMode(isLibraryDrilled)
                 chromeController.setMode(ChromeMode.MINI_PLAYER)
@@ -253,8 +261,10 @@ class MainActivity : AppCompatActivity() {
                 if (current is NowPlayingFragment) ChromeMode.NOW_PLAYING else ChromeMode.MINI_PLAYER
             )
         }
+        val fullBleed = current is NowPlayingFragment ||
+            ((current == null || current is LibraryFragment) && libraryFragment.isHomeOverview())
         binding.mainContentContainer.updatePadding(
-            top = if (current is NowPlayingFragment) 0 else lastTopInset
+            top = if (fullBleed) 0 else lastTopInset
         )
     }
 

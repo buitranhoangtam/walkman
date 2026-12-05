@@ -176,10 +176,36 @@ class WalkmanFloatingChromeController(
         setMode(if (expanded) ChromeMode.SEARCH else ChromeMode.MINI_PLAYER)
     }
 
+    fun updateDragToMiniProgress(progress: Float) {
+        val p = progress.coerceIn(0f, 1f)
+        if (p <= 0.01f) {
+            binding.playerPillContent.alpha = 1f
+            binding.miniPlayerContent.alpha = 1f
+            if (currentMode != ChromeMode.NOW_PLAYING) {
+                setMode(ChromeMode.NOW_PLAYING)
+            }
+            return
+        }
+        if (p < 0.38f) {
+            if (currentMode != ChromeMode.NOW_PLAYING) {
+                setMode(ChromeMode.NOW_PLAYING)
+            }
+            binding.playerPillContent.alpha = (1f - p / 0.38f).coerceIn(0f, 1f)
+        } else {
+            if (currentMode != ChromeMode.MINI_PLAYER) {
+                setMode(ChromeMode.MINI_PLAYER)
+            }
+            binding.playerPillContent.alpha = 1f
+            binding.miniPlayerContent.alpha = ((p - 0.38f) / 0.62f).coerceIn(0.25f, 1f)
+        }
+    }
+
     fun setMode(mode: ChromeMode) {
         if (currentMode == mode) return
         val wasSearch = currentMode == ChromeMode.SEARCH
         currentMode = mode
+        binding.playerPillContent.alpha = 1f
+        binding.miniPlayerContent.alpha = 1f
 
         val transition = AutoTransition().apply { duration = 220L }
         TransitionManager.beginDelayedTransition(binding.floatingChromeRow as ViewGroup, transition)

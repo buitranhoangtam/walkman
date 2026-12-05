@@ -1,5 +1,6 @@
 package com.sonyericsson.music.ui.player
 
+import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
@@ -11,16 +12,27 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.os.Build
 import android.util.LruCache
+import androidx.core.content.res.ResourcesCompat
+import com.sonyericsson.music.R
 import com.sonyericsson.ui.XperiaAvatarArtworkHelper
 import kotlin.math.min
 
 object SquareGawArtworkHelper {
     private val cache = LruCache<String, Bitmap>(64)
+    private var cachedSfTypeface: Typeface? = null
+
+    fun init(context: Context) {
+        if (cachedSfTypeface == null) {
+            cachedSfTypeface = runCatching {
+                ResourcesCompat.getFont(context.applicationContext, R.font.sf)
+            }.getOrNull()
+        }
+    }
 
     /**
-     * Tạo ảnh bìa vuông chuẩn GAW 2.0:
-     * - Cùng seed màu & gradient 45 độ như XperiaAvatarArtworkHelper (khớp màu 100% với Mini-player).
-     * - Font Heavy/Black (weight 900), 2-pass (ADD + Normal) sắc mịn, nghiêng -11 độ.
+     * Tạo ảnh bìa vuông chuẩn GAW 2.0 + GawUtils.smali (textSize = 1.8f):
+     * - Dùng SF.ttf kết hợp weight 900 + fakeBoldText cho nét chữ dày đậm.
+     * - 2-pass (ADD + Normal) sắc mịn, nghiêng -11 độ.
      */
     fun generateSquareArtwork(label: String, sizePx: Int): Bitmap {
         val size = sizePx.coerceAtLeast(384)
@@ -48,8 +60,8 @@ object SquareGawArtworkHelper {
 
         canvas.save()
         canvas.rotate(-11f, 0.5f, 0.5f)
-        drawLetter(canvas, firstLetter.uppercaseChar(), 32, -0.26f, 1.02f)
-        drawLetter(canvas, secondLetter.uppercaseChar(), 18, 0.14f, 1.02f)
+        drawLetter(canvas, firstLetter.uppercaseChar(), 34, -0.28f, 1.05f)
+        drawLetter(canvas, secondLetter.uppercaseChar(), 18, 0.14f, 1.05f)
         canvas.restore()
 
         cache.put(key, bmp)
@@ -58,14 +70,16 @@ object SquareGawArtworkHelper {
 
     private fun drawLetter(canvas: Canvas, ch: Char, alpha: Int, x: Float, y: Float) {
         if (ch == ' ') return
+        val baseFont = cachedSfTypeface ?: Typeface.SANS_SERIF
         val heavyTypeface = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-            Typeface.create(Typeface.SANS_SERIF, 900, false)
+            Typeface.create(baseFont, 900, false)
         } else {
-            Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
+            Typeface.create(baseFont, Typeface.BOLD)
         }
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = heavyTypeface
-            textSize = if (isDoubleByteCharacter(ch)) 1.28f else 1.62f
+            isFakeBoldText = true
+            textSize = if (isDoubleByteCharacter(ch)) 1.38f else 1.8f
             style = Paint.Style.FILL
         }
 

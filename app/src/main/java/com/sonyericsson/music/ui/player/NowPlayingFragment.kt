@@ -48,6 +48,7 @@ class NowPlayingFragment : Fragment() {
 
     var onOpenEqualizer: (() -> Unit)? = null
     var onStartShrinkDismiss: (() -> Unit)? = null
+    var onDragShrinkProgress: ((Float) -> Unit)? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -264,6 +265,7 @@ class NowPlayingFragment : Fragment() {
                         binding.nowPlayingArtist.alpha = bgAlpha
                         binding.nowPlayingAlbum.alpha = bgAlpha
                         binding.nowPlayingSeekbar.alpha = bgAlpha
+                        onDragShrinkProgress?.invoke(progress)
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
@@ -273,6 +275,7 @@ class NowPlayingFragment : Fragment() {
                             isDismissing = true
                             dismissWithShrinkToMiniPlayer()
                         } else {
+                            onDragShrinkProgress?.invoke(0f)
                             binding.nowPlayingFlickContainer.animate()
                                 .scaleX(1f).scaleY(1f).translationX(0f).translationY(0f)
                                 .setDuration(180L).start()

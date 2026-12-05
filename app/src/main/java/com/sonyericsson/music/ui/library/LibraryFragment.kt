@@ -39,6 +39,10 @@ class LibraryFragment : Fragment() {
     private var drillTitle: String? = null
 
     var onDrillStateChanged: ((Boolean) -> Unit)? = null
+    var onSectionChanged: ((LibrarySection) -> Unit)? = null
+
+    fun isHomeOverview(): Boolean =
+        currentSection == LibrarySection.HOME && activeQuery.isEmpty() && drillTracks == null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -95,11 +99,13 @@ class LibraryFragment : Fragment() {
         drillTracks = null
         drillTitle = null
         onDrillStateChanged?.invoke(false)
+        onSectionChanged?.invoke(section)
         renderList()
     }
 
     fun setSearchQuery(query: String) {
         activeQuery = query.trim()
+        onSectionChanged?.invoke(currentSection)
         renderList()
     }
 
