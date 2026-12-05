@@ -11,6 +11,7 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
+import java.text.Normalizer
 
 data class MusicInfoResult(
     val title: String,
@@ -60,22 +61,80 @@ object WalkmanExtensionsRepository {
 
     suspend fun searchMusicInfo(titleQuery: String, artistQuery: String): List<MusicInfoResult> =
         withContext(Dispatchers.IO) {
-            val cleanTitle = titleQuery.trim().takeUnless { it.equals("Unknown Track", true) }.orEmpty()
+            val rawTitle = titleQuery.trim().takeUnless { it.equals("Unknown Track", true) }.orEmpty()
             val cleanArtist = artistQuery.trim().takeUnless { isPlaceholderArtist(it) }.orEmpty()
-            val combined = listOf(cleanArtist, cleanTitle)
-                .filter { it.isNotEmpty() }
-                .joinToString(" ")
-                .ifBlank { cleanTitle }
-            if (combined.isBlank()) return@withContext emptyList()
+            if (rawTitle.isBlank() && cleanArtist.isBlank()) return@withContext emptyList()
 
-            val itunes = searchItunes(combined)
-            val deezer = searchDeezer(combined)
-            val merged = (itunes + deezer)
-                .distinctBy { "${it.title.lowercase()}|${it.artist.lowercase()}|${it.album.lowercase()}" }
-            if (merged.isNotEmpty()) return@withContext merged
+            val candidates = buildSearchCandidates(rawTitle, cleanArtist)
+            for (query in candidates) {
+                val itunes = searchItunes(query)
+                val deezer = searchDeezer(query)
+                val merged = (itunes + deezer)
+                    .distinctBy { "${it.title.lowercase()}|${it.artist.lowercase()}|${it.album.lowercase()}" }
+                val relevant = filterAndRankResults(merged, query)
+                if (relevant.isNotEmpty()) return@withContext relevant
+            }
 
-            searchMusicBrainz(cleanTitle, cleanArtist)
+            val primaryTitle = normalizeTrackFragment(rawTitle.substringBefore('/'))
+            val mb = searchMusicBrainz(primaryTitle.ifBlank { rawTitle }, cleanArtist)
+            filterAndRankResults(mb, primaryTitle.ifBlank { rawTitle })
         }
+
+    private fun filterAndRankResults(results: List<MusicInfoResult>, query: String): List<MusicInfoResult> {
+        val tokens = foldForMatch(query)
+            .split(Regex("[^a-z0-9\\u4e00-\\u9fff]+"))
+            .filter { it.length >= 2 || (it.length == 1 && it[0].code > 127) }
+            .distinct()
+        if (tokens.isEmpty()) return results
+
+        val minMatches = if (tokens.size <= 1) 1 else (tokens.size + 1) / 2
+        return results
+            .mapNotNull { item ->
+                val haystack = foldForMatch("${item.title} ${item.artist} ${item.album}")
+                val matched = tokens.count { haystack.contains(it) }
+                if (matched >= minMatches) item to matched else null
+            }
+            .sortedByDescending { it.second }
+            .map { it.first }
+    }
+
+    private fun foldForMatch(input: String): String {
+        val decomposed = Normalizer.normalize(input.lowercase(), Normalizer.Form.NFD)
+        return decomposed
+            .replace(Regex("\\p{InCombiningDiacriticalMarks}+"), "")
+            .replace('đ', 'd')
+    }
+
+    private fun buildSearchCandidates(rawTitle: String, cleanArtist: String): List<String> {
+        val slashParts = rawTitle.split("/")
+            .map { normalizeTrackFragment(it) }
+            .filter { it.isNotEmpty() }
+            .distinct()
+        val fullClean = normalizeTrackFragment(rawTitle)
+
+        return buildList {
+            if (cleanArtist.isNotEmpty() && fullClean.isNotEmpty()) {
+                add("$cleanArtist $fullClean")
+            }
+            for (part in slashParts) {
+                if (cleanArtist.isNotEmpty()) add("$cleanArtist $part")
+            }
+            for (part in slashParts) {
+                add(part)
+            }
+            if (fullClean.isNotEmpty()) {
+                add(fullClean)
+            }
+        }.distinct().take(6)
+    }
+
+    private fun normalizeTrackFragment(raw: String): String {
+        return raw
+            .replace(Regex("^\\d+[.\\-_\\s]+"), "")
+            .replace(Regex("\\([^)]*\\)|\\[[^\\]]*]|（[^）]*）|【[^】]*】"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+    }
 
     private fun searchDeezer(term: String): List<MusicInfoResult> = runCatching {
         val encoded = encode(term)
