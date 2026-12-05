@@ -122,7 +122,7 @@
             android:layout_marginStart="10dp"
             android:layout_marginTop="12dp"
             android:layout_marginEnd="10dp"
-            android:layout_marginBottom="20dp"
+            android:layout_marginBottom="8dp"
             android:layout_weight="1"
             android:clipChildren="true"
             android:clipToPadding="true">
@@ -176,7 +176,7 @@
             android:id="@+id/now_playing_seekbar"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="24dp"
+            android:layout_marginTop="16dp"
             android:progressBackgroundTint="#4DFFFFFF"
             android:progressTint="@android:color/white"
             android:thumb="@drawable/music_playview_progress_dot_selector" />
@@ -206,5 +206,10 @@
                 android:textColor="#CBD2DC"
                 android:textSize="12sp" />
         </LinearLayout>
+
+        <Space
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="0.32" />
     </LinearLayout>
 </FrameLayout>
