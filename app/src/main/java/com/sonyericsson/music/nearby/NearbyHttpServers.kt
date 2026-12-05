@@ -5,18 +5,23 @@ import android.net.Uri
 import android.os.Build
 import android.provider.OpenableColumns
 import com.sonyericsson.music.model.Track
+import com.sonyericsson.sync.SonyAuthManager
 import org.json.JSONObject
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
 import java.io.OutputStream
+import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.ExecutorService
 import java.util.concurrent.Executors
+import java.util.concurrent.TimeUnit
 
 /**
  * Lightweight HTTP Range server running on Phone A (Controller) so Phone B (Speaker)
@@ -124,6 +129,11 @@ class NearbyMediaHostServer(private val context: Context) {
         headOnly: Boolean,
         asDownload: Boolean,
     ) {
+        val scheme = track.contentUri.scheme?.lowercase()
+        if (scheme == "http" || scheme == "https") {
+            serveRemoteHttpAudio(output, track, rangeHeader, headOnly, asDownload)
+            return
+        }
         val resolver = context.contentResolver
         val mime = resolver.getType(track.contentUri) ?: "audio/mpeg"
         val totalSize = queryUriSize(track.contentUri)
@@ -187,6 +197,83 @@ class NearbyMediaHostServer(private val context: Context) {
             }
             output.flush()
         }
+    }
+
+    private fun serveRemoteHttpAudio(
+        output: OutputStream,
+        track: Track,
+        rangeHeader: String?,
+        headOnly: Boolean,
+        asDownload: Boolean,
+    ) {
+        val urlStr = track.contentUri.toString()
+        val token = if (urlStr.contains("googleapis.com")) fetchSyncTokenBlocking() else null
+        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            requestMethod = if (headOnly) "HEAD" else "GET"
+            connectTimeout = 12_000
+            readTimeout = 25_000
+            instanceFollowRedirects = true
+            if (!token.isNullOrBlank()) {
+                setRequestProperty("Authorization", "Bearer $token")
+            }
+            if (!rangeHeader.isNullOrBlank()) {
+                setRequestProperty("Range", rangeHeader)
+            }
+        }
+        try {
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                writeSimpleResponse(output, 502, "Bad Gateway", "text/plain", "Upstream HTTP $code")
+                return
+            }
+            val reason = if (code == 206) "Partial Content" else "OK"
+            val mime = conn.contentType ?: "audio/mpeg"
+            val len = conn.contentLengthLong
+            val contentRange = conn.getHeaderField("Content-Range")
+            val headerText = buildString {
+                append("HTTP/1.1 $code $reason\r\n")
+                append("Content-Type: $mime\r\n")
+                append("Accept-Ranges: bytes\r\n")
+                if (len > 0L) append("Content-Length: $len\r\n")
+                if (!contentRange.isNullOrBlank()) append("Content-Range: $contentRange\r\n")
+                if (asDownload) {
+                    val safeName = buildSafeFileName(track)
+                    append("Content-Disposition: attachment; filename=\"$safeName\"\r\n")
+                }
+                append("Connection: close\r\n\r\n")
+            }
+            output.write(headerText.toByteArray(StandardCharsets.US_ASCII))
+            if (!headOnly) {
+                conn.inputStream.use { rawIn ->
+                    val buffer = ByteArray(32 * 1024)
+                    while (true) {
+                        val read = rawIn.read(buffer)
+                        if (read <= 0) break
+                        output.write(buffer, 0, read)
+                    }
+                }
+            }
+            output.flush()
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun fetchSyncTokenBlocking(): String? {
+        var token: String? = null
+        val latch = CountDownLatch(1)
+        SonyAuthManager.getInstance(context).getValidAccessToken(object : SonyAuthManager.TokenCallback {
+            override fun onTokenReady(accessToken: String?) {
+                token = accessToken
+                latch.countDown()
+            }
+
+            override fun onError(error: String?) {
+                latch.countDown()
+            }
+        })
+        latch.await(5, TimeUnit.SECONDS)
+        return token
     }
 
     private fun serveArtwork(output: OutputStream, track: Track?) {

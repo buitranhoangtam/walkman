@@ -60,6 +60,7 @@ class NearbyPlayingManager(
 
     private var pairedPeer: NearbyDevice? = null
     private var pairedToken: String? = null
+    private var lastCastTrackId: Long? = null
 
     private val _state = MutableStateFlow(NearbyState())
     val state: StateFlow<NearbyState> = _state.asStateFlow()
@@ -194,12 +195,20 @@ class NearbyPlayingManager(
             result.onSuccess { (token, speakerName) ->
                 pairedPeer = device
                 pairedToken = token
+                lastCastTrackId = null
+                val curPlayback = playbackController.state.value
                 _state.update {
                     it.copy(
                         isPaired = true,
                         peerName = speakerName,
+                        controllerQueue = curPlayback.queue,
+                        controllerIndex = curPlayback.currentIndex,
                         statusText = "Paired with $speakerName. Tap any song to play on it.",
                     )
+                }
+                if (curPlayback.isPlaying && curPlayback.currentTrack != null && curPlayback.currentIndex in curPlayback.queue.indices) {
+                    playbackController.pauseLocalOnly()
+                    castPlayQueue(curPlayback.queue, curPlayback.currentIndex)
                 }
                 onResult(true, "Connected to $speakerName")
             }.onFailure { err ->
@@ -220,6 +229,13 @@ class NearbyPlayingManager(
     }
 
     fun castControl(action: String, positionMs: Long = 0L) {
+        if (action == "toggle" && lastCastTrackId == null) {
+            val curPlayback = playbackController.state.value
+            if (curPlayback.currentTrack != null && curPlayback.currentIndex in curPlayback.queue.indices) {
+                castPlayQueue(curPlayback.queue, curPlayback.currentIndex)
+                return
+            }
+        }
         when (action) {
             "next" -> {
                 val q = _state.value.controllerQueue
@@ -259,6 +275,7 @@ class NearbyPlayingManager(
         val localIp = getLocalIpv4Address() ?: return
         val port = host.start()
         host.registerTrack(track)
+        lastCastTrackId = track.id
 
         val base = "http://$localIp:$port"
         val payload = JSONObject().apply {
@@ -427,6 +444,7 @@ class NearbyPlayingManager(
         }
         pairedPeer = null
         pairedToken = null
+        lastCastTrackId = null
         stopDiscovery()
         unregisterNsdService()
         stopUdpSpeakerResponder()

@@ -171,6 +171,22 @@ class PlaybackController(private val context: Context) {
     }
 
     fun skipToQueueIndex(index: Int) {
+        if (nearbyDelegate?.isCasting() == true) {
+            if (index in activeQueue.indices) {
+                val target = activeQueue[index]
+                _state.update {
+                    it.copy(
+                        currentTrack = target,
+                        currentIndex = index,
+                        isPlaying = true,
+                        positionMs = 0L,
+                        durationMs = target.durationMs,
+                    )
+                }
+                nearbyDelegate?.onCastPlayQueue(activeQueue, index)
+            }
+            return
+        }
         val player = controller ?: return
         if (index in activeQueue.indices) {
             player.seekTo(index, 0L)
