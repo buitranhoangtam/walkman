@@ -3,7 +3,9 @@
     android:id="@+id/now_playing_root"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/walkman_bg_canvas">
+    android:background="@color/walkman_bg_canvas"
+    android:clipChildren="false"
+    android:clipToPadding="false">
 
     <!-- Background là chính ảnh bìa / ảnh GAW làm nhòe -->
     <ImageView
@@ -24,6 +26,8 @@
         android:id="@+id/now_playing_content_column"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
+        android:clipChildren="false"
+        android:clipToPadding="false"
         android:gravity="center_horizontal"
         android:orientation="vertical"
         android:paddingStart="24dp"

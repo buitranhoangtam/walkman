@@ -18,12 +18,16 @@
             android:id="@+id/main_backdrop_source"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="@color/walkman_bg_canvas">
+            android:background="@color/walkman_bg_canvas"
+            android:clipChildren="false"
+            android:clipToPadding="false">
 
             <FrameLayout
                 android:id="@+id/main_content_container"
                 android:layout_width="match_parent"
-                android:layout_height="match_parent" />
+                android:layout_height="match_parent"
+                android:clipChildren="false"
+                android:clipToPadding="false" />
         </FrameLayout>
 
         <!-- Persistent GAW 2.0 Floating Chrome -->

@@ -5,92 +5,96 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.Shader
 import android.graphics.Typeface
+import android.os.Build
+import android.util.LruCache
 import com.sonyericsson.ui.XperiaAvatarArtworkHelper
-import kotlin.math.abs
+import kotlin.math.min
 
 object SquareGawArtworkHelper {
+    private val cache = LruCache<String, Bitmap>(64)
 
     /**
-     * Tạo ảnh bìa vuông chuẩn GAW với nền gradient chéo 6 màu Sony,
-     * 2 chữ cái lớn tràn mép (1.42x), nét dày bo tròn và nghiêng -11 độ.
+     * Tạo ảnh bìa vuông chuẩn GAW 2.0:
+     * - Cùng seed màu & gradient 45 độ như XperiaAvatarArtworkHelper (khớp màu 100% với Mini-player).
+     * - Font Heavy/Black (weight 900), 2-pass (ADD + Normal) sắc mịn, nghiêng -11 độ.
      */
     fun generateSquareArtwork(label: String, sizePx: Int): Bitmap {
-        val safeSize = sizePx.coerceAtLeast(384)
-        val bmp = Bitmap.createBitmap(safeSize, safeSize, Bitmap.Config.ARGB_8888)
+        val size = sizePx.coerceAtLeast(384)
+        val safeName = label.trim().ifBlank { "Sony Xperia" }
+        val key = "${safeName}_$size"
+        cache.get(key)?.let { if (!it.isRecycled) return it }
+
+        val bmp = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
+        canvas.scale(size.toFloat(), size.toFloat())
 
-        val colors = XperiaAvatarArtworkHelper.COLORS
-        val hash = abs(label.ifBlank { "W" }.hashCode())
-        val baseColor = colors[hash % colors.size]
-        val darkColor = darken(baseColor, 0.78f)
+        val baseColor = XperiaAvatarArtworkHelper.resolveColor(safeName)
+        val tintColor = XperiaAvatarArtworkHelper.tint(baseColor)
 
-        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             shader = LinearGradient(
-                0f,
-                0f,
-                safeSize.toFloat(),
-                safeSize.toFloat(),
-                baseColor,
-                darkColor,
+                0f, 0f, 1.0f, 1.0f,
+                baseColor, tintColor,
                 Shader.TileMode.CLAMP,
             )
         }
-        canvas.drawRect(0f, 0f, safeSize.toFloat(), safeSize.toFloat(), bgPaint)
+        canvas.drawRect(0f, 0f, 1f, 1f, bgPaint)
 
-        val letters = extractTwoLetters(label)
-        val fontSize = safeSize * 1.38f
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
-            typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
-            textAlign = Paint.Align.CENTER
-            textSize = fontSize
-            style = Paint.Style.FILL
-        }
+        val (firstLetter, secondLetter) = extractTwoLetters(safeName)
 
-        // Xoay canvas -11 độ quanh tâm để chữ cái có độ nghiêng chuẩn 10-12 độ
         canvas.save()
-        canvas.rotate(-11f, safeSize * 0.5f, safeSize * 0.5f)
-        val yOffset = (textPaint.descent() + textPaint.ascent()) / 2f
-
-        // Chữ thứ 2 (lớp nền lớn lệch phải dưới)
-        textPaint.color = Color.argb(46, 255, 255, 255)
-        canvas.drawText(letters[1].toString(), safeSize * 0.66f, safeSize * 0.60f - yOffset, textPaint)
-
-        // Chữ thứ 1 (lớp trên sáng hơn nhẹ, lệch trái)
-        textPaint.color = Color.argb(64, 255, 255, 255)
-        canvas.drawText(letters[0].toString(), safeSize * 0.34f, safeSize * 0.48f - yOffset, textPaint)
+        canvas.rotate(-11f, 0.5f, 0.5f)
+        drawLetter(canvas, firstLetter.uppercaseChar(), 32, -0.26f, 1.02f)
+        drawLetter(canvas, secondLetter.uppercaseChar(), 18, 0.14f, 1.02f)
         canvas.restore()
 
+        cache.put(key, bmp)
         return bmp
     }
 
-    private fun extractTwoLetters(label: String): CharArray {
-        val cleaned = label.trim()
-            .replace(Regex("\\.[^.]{2,4}$"), "")
-            .trim()
-        val words = cleaned.split(Regex("\\s+")).filter { it.isNotBlank() }
-        return when {
-            words.size >= 2 -> charArrayOf(
-                words[0].first().uppercaseChar(),
-                words[1].first().uppercaseChar(),
-            )
-            cleaned.length >= 2 -> charArrayOf(
-                cleaned[0].uppercaseChar(),
-                cleaned[1].uppercaseChar(),
-            )
-            cleaned.length == 1 -> charArrayOf(
-                cleaned[0].uppercaseChar(),
-                cleaned[0].uppercaseChar(),
-            )
-            else -> charArrayOf('W', 'M')
+    private fun drawLetter(canvas: Canvas, ch: Char, alpha: Int, x: Float, y: Float) {
+        if (ch == ' ') return
+        val heavyTypeface = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            Typeface.create(Typeface.SANS_SERIF, 900, false)
+        } else {
+            Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
         }
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            typeface = heavyTypeface
+            textSize = if (isDoubleByteCharacter(ch)) 1.28f else 1.62f
+            style = Paint.Style.FILL
+        }
+
+        val c = Color.argb(min(255, (alpha * 0.55f).toInt()), 255, 255, 255)
+        textPaint.color = c
+        textPaint.xfermode = PorterDuffXfermode(PorterDuff.Mode.ADD)
+        canvas.drawText(ch.toString(), x, y, textPaint)
+
+        textPaint.color = c
+        textPaint.xfermode = null
+        canvas.drawText(ch.toString(), x, y, textPaint)
     }
 
-    private fun darken(color: Int, factor: Float): Int {
-        val r = (Color.red(color) * factor).toInt().coerceIn(0, 255)
-        val g = (Color.green(color) * factor).toInt().coerceIn(0, 255)
-        val b = (Color.blue(color) * factor).toInt().coerceIn(0, 255)
-        return Color.rgb(r, g, b)
+    private fun isDoubleByteCharacter(chr: Char): Boolean {
+        if (chr.code > 126 && chr.code != 165 && chr.code != 0x203E) {
+            if (chr.code in 0xFF61..0xFF9F) return false
+            return true
+        }
+        return false
+    }
+
+    private fun extractTwoLetters(label: String): Pair<Char, Char> {
+        val cleaned = label.replace(Regex("\\.[^.]{2,4}$"), "").trim()
+        val words = cleaned.split(Regex("\\s+")).filter { it.isNotBlank() }
+        return when {
+            words.size >= 2 -> words[0].first() to words[1].first()
+            cleaned.length >= 2 -> cleaned[0] to cleaned[1]
+            cleaned.length == 1 -> cleaned[0] to ' '
+            else -> 'W' to 'M'
+        }
     }
 }

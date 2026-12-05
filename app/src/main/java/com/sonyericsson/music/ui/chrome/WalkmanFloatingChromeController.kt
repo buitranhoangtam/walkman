@@ -237,10 +237,18 @@ class WalkmanFloatingChromeController(
         val sourceLabel = if (track.source == TrackSource.GOOGLE_DRIVE) "Google Drive" else track.album
         binding.miniPlayerSubtitle.text = "${track.artist} • $sourceLabel"
         binding.miniPlayerProgress.progress = state.progressFraction
-        binding.miniPlayerArt.load(track.artworkUri) {
-            placeholder(R.drawable.miniplayer_default_album_art)
-            error(R.drawable.miniplayer_default_album_art)
-            transformations(CircleCropTransformation())
+
+        val sizePx = (40 * binding.root.resources.displayMetrics.density).toInt().coerceAtLeast(96)
+        val gawArt = com.sonyericsson.ui.XperiaAvatarArtworkHelper.generateArtwork(track.title, sizePx)
+        val fallback = android.graphics.drawable.BitmapDrawable(binding.root.resources, gawArt)
+        if (track.artworkUri != null) {
+            binding.miniPlayerArt.load(track.artworkUri) {
+                placeholder(fallback)
+                error(fallback)
+                transformations(CircleCropTransformation())
+            }
+        } else {
+            binding.miniPlayerArt.setImageDrawable(fallback)
         }
     }
 

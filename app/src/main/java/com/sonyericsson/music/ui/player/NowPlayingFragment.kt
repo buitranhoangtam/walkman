@@ -309,12 +309,25 @@ class NowPlayingFragment : Fragment() {
         val restCenterX = parentLoc[0] + binding.nowPlayingFlickContainer.left + w / 2f
         val restCenterY = parentLoc[1] + binding.nowPlayingFlickContainer.top + h / 2f
 
+        // Bo tròn dần ảnh bìa khi thu nhỏ về vòng tròn Mini-player
+        binding.nowPlayingFlickContainer.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(view: View, outline: android.graphics.Outline) {
+                val side = minOf(view.width, view.height)
+                val left = (view.width - side) / 2
+                val top = (view.height - side) / 2
+                outline.setRoundRect(left, top, left + side, top + side, side / 2f)
+            }
+        }
+        binding.nowPlayingFlickContainer.clipToOutline = true
+
         binding.nowPlayingBlurBg.animate().alpha(0f).setDuration(200L).start()
         binding.nowPlayingScrim.animate().alpha(0f).setDuration(200L).start()
         binding.nowPlayingTitle.animate().alpha(0f).setDuration(140L).start()
         binding.nowPlayingArtist.animate().alpha(0f).setDuration(140L).start()
         binding.nowPlayingAlbum.animate().alpha(0f).setDuration(140L).start()
         binding.nowPlayingSeekbar.animate().alpha(0f).setDuration(140L).start()
+        binding.nowPlayingElapsed.animate().alpha(0f).setDuration(140L).start()
+        binding.nowPlayingDuration.animate().alpha(0f).setDuration(140L).start()
 
         val artAnim = binding.nowPlayingFlickContainer.animate()
             .setDuration(230L)
