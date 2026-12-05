@@ -245,7 +245,7 @@ class MainActivity : AppCompatActivity() {
     private fun updateChromeBackMode() {
         val hasBackStack = supportFragmentManager.backStackEntryCount > 0
         val current = supportFragmentManager.findFragmentById(R.id.main_content_container)
-        val inSubScreen = hasBackStack || current !is LibraryFragment
+        val inSubScreen = hasBackStack || (current != null && current !is LibraryFragment)
         chromeController.setBackMode(inSubScreen || isLibraryDrilled)
 
         if (!chromeController.isSearchExpanded) {
