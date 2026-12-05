@@ -170,7 +170,7 @@ class WalkmanFloatingChromeController(
         if (track == null) {
             binding.miniPlayerTitle.setText(R.string.no_track_playing)
             binding.miniPlayerSubtitle.setText(R.string.tap_to_play)
-            binding.miniPlayerArt.setImageResource(R.drawable.ic_music_note)
+            binding.miniPlayerArt.setImageResource(R.drawable.miniplayer_default_album_art)
             binding.miniPlayerProgress.progress = 0f
             binding.miniPlayerPlayPause.setImageResource(R.drawable.ic_play)
             return
@@ -184,8 +184,8 @@ class WalkmanFloatingChromeController(
             if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play
         )
         binding.miniPlayerArt.load(track.artworkUri) {
-            placeholder(R.drawable.ic_music_note)
-            error(R.drawable.ic_music_note)
+            placeholder(R.drawable.miniplayer_default_album_art)
+            error(R.drawable.miniplayer_default_album_art)
             transformations(CircleCropTransformation())
         }
     }

@@ -4,122 +4,215 @@
     android:layout_width="match_parent"
     android:layout_height="match_parent"
     android:background="@color/walkman_bg_canvas"
-    android:gravity="center_horizontal"
     android:orientation="vertical"
-    android:paddingStart="24dp"
-    android:paddingTop="24dp"
-    android:paddingEnd="24dp"
-    android:paddingBottom="104dp">
+    android:paddingStart="20dp"
+    android:paddingTop="14dp"
+    android:paddingEnd="20dp"
+    android:paddingBottom="98dp">
 
-    <!-- Top quick actions (Equalizer & Timer) -->
-    <LinearLayout
+    <!-- Top Metadata Row (giống track_metadata.xml gốc) -->
+    <RelativeLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="end|center_vertical"
-        android:orientation="horizontal">
-
-        <TextView
-            android:id="@+id/now_playing_timer_badge"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:textColor="@color/walkman_accent_cyan"
-            android:textSize="12sp"
-            android:visibility="invisible" />
+        android:layout_height="wrap_content">
 
         <ImageButton
             android:id="@+id/now_playing_queue_btn"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:layout_marginEnd="6dp"
+            android:layout_width="42dp"
+            android:layout_height="42dp"
+            android:layout_alignParentTop="true"
+            android:layout_alignParentEnd="true"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Hàng đợi phát"
-            android:src="@drawable/ic_queue_music"
-            android:tint="@color/walkman_text_primary" />
-
-        <ImageButton
-            android:id="@+id/now_playing_eq_btn"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/action_equalizer"
-            android:src="@drawable/ic_equalizer"
-            android:tint="@color/walkman_text_primary" />
-    </LinearLayout>
-
-    <!-- Walkman Square Album Art -->
-    <ImageView
-        android:id="@+id/now_playing_artwork"
-        android:layout_width="280dp"
-        android:layout_height="280dp"
-        android:layout_marginTop="16dp"
-        android:background="@drawable/bg_card_xperia"
-        android:contentDescription="@null"
-        android:elevation="8dp"
-        android:scaleType="centerCrop"
-        android:src="@drawable/ic_music_note" />
-
-    <!-- Title, Artist & Favorite -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
-        android:gravity="center_vertical"
-        android:orientation="horizontal">
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/now_playing_title"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:text="@string/no_track_playing"
-                android:textColor="@color/walkman_text_primary"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/now_playing_artist"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="4dp"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="@color/walkman_text_secondary"
-                android:textSize="14sp" />
-        </LinearLayout>
+            android:src="@drawable/music_playview_pq_button_selector" />
 
         <ImageButton
             android:id="@+id/now_playing_favorite_btn"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
+            android:layout_width="38dp"
+            android:layout_height="42dp"
+            android:layout_alignParentTop="true"
+            android:layout_toStartOf="@id/now_playing_queue_btn"
             android:background="?attr/selectableItemBackgroundBorderless"
             android:contentDescription="Yêu thích"
             android:src="@drawable/ic_favorite_border"
             android:tint="@color/walkman_text_secondary" />
-    </LinearLayout>
 
-    <!-- Seekbar + Time -->
+        <ImageButton
+            android:id="@+id/now_playing_eq_btn"
+            android:layout_width="38dp"
+            android:layout_height="42dp"
+            android:layout_alignParentTop="true"
+            android:layout_toStartOf="@id/now_playing_favorite_btn"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/action_equalizer"
+            android:padding="7dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_equalizer"
+            android:tint="@color/walkman_text_primary" />
+
+        <TextView
+            android:id="@+id/now_playing_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_alignParentStart="true"
+            android:layout_alignParentTop="true"
+            android:layout_toStartOf="@id/now_playing_eq_btn"
+            android:ellipsize="marquee"
+            android:singleLine="true"
+            android:text="@string/no_track_playing"
+            android:textColor="@android:color/white"
+            android:textSize="20sp"
+            android:textStyle="bold" />
+
+        <TextView
+            android:id="@+id/now_playing_artist"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_below="@id/now_playing_title"
+            android:layout_alignParentStart="true"
+            android:layout_marginTop="2dp"
+            android:layout_toStartOf="@id/now_playing_eq_btn"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="#D0D4DA"
+            android:textSize="14sp" />
+
+        <TextView
+            android:id="@+id/now_playing_album"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_below="@id/now_playing_artist"
+            android:layout_alignParentStart="true"
+            android:layout_marginTop="1dp"
+            android:layout_toStartOf="@id/now_playing_eq_btn"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:textColor="@color/walkman_text_secondary"
+            android:textSize="12sp" />
+    </RelativeLayout>
+
+    <!-- Album Flick View (giống album_flick_view.xml gốc với ViewSwitcher) -->
+    <FrameLayout
+        android:id="@+id/now_playing_flick_container"
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_marginTop="14dp"
+        android:layout_marginBottom="14dp"
+        android:layout_weight="1"
+        android:clipChildren="false"
+        android:clipToPadding="false">
+
+        <ImageSwitcher
+            android:id="@+id/now_playing_artwork_switcher"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:layout_gravity="center" />
+
+        <TextView
+            android:id="@+id/now_playing_timer_badge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="top|end"
+            android:layout_margin="8dp"
+            android:background="#80000000"
+            android:paddingStart="8dp"
+            android:paddingTop="3dp"
+            android:paddingEnd="8dp"
+            android:paddingBottom="3dp"
+            android:textColor="@color/walkman_accent_cyan"
+            android:textSize="11sp"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <!-- Player Controls (giống player_controls.xml gốc) -->
+    <RelativeLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layoutDirection="ltr">
+
+        <LinearLayout
+            android:id="@+id/playback_control_group"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_centerVertical="true"
+            android:layout_alignParentStart="true"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <ImageButton
+                android:id="@+id/now_playing_prev"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_prev"
+                android:padding="8dp"
+                android:src="@drawable/music_playview_previous_selector" />
+
+            <ImageButton
+                android:id="@+id/now_playing_play_pause"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_marginEnd="10dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_play_pause"
+                android:padding="4dp"
+                android:src="@drawable/play_pause_00001" />
+
+            <ImageButton
+                android:id="@+id/now_playing_next"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_next"
+                android:padding="8dp"
+                android:src="@drawable/music_playview_next_selector" />
+        </LinearLayout>
+
+        <!-- Shuffle trên, Repeat dưới ở mép phải (chuẩn player_controls.xml gốc) -->
+        <LinearLayout
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_alignParentEnd="true"
+            android:layout_centerVertical="true"
+            android:gravity="center_horizontal"
+            android:orientation="vertical">
+
+            <ImageButton
+                android:id="@+id/now_playing_shuffle"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_shuffle"
+                android:padding="6dp"
+                android:src="@drawable/music_playview_shuffle_off_selector" />
+
+            <ImageButton
+                android:id="@+id/now_playing_repeat"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="@string/action_repeat"
+                android:padding="6dp"
+                android:src="@drawable/music_playview_repeat_off_selector" />
+        </LinearLayout>
+    </RelativeLayout>
+
+    <!-- Seekbar + Indicators (dùng chấm thumb gốc music_playview_progress_dot_selector) -->
     <SeekBar
         android:id="@+id/now_playing_seekbar"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="24dp"
+        android:layout_marginTop="8dp"
         android:progressTint="@color/walkman_accent_cyan"
-        android:thumbTint="@color/walkman_accent_cyan" />
+        android:thumb="@drawable/music_playview_progress_dot_selector" />
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:orientation="horizontal"
-        android:paddingStart="8dp"
-        android:paddingEnd="8dp">
+        android:paddingStart="6dp"
+        android:paddingEnd="6dp">
 
         <TextView
             android:id="@+id/now_playing_elapsed"
@@ -137,63 +230,5 @@
             android:text="0:00"
             android:textColor="@color/walkman_text_secondary"
             android:textSize="12sp" />
-    </LinearLayout>
-
-    <!-- Walkman Transport Controls -->
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="20dp"
-        android:gravity="center"
-        android:orientation="horizontal">
-
-        <ImageButton
-            android:id="@+id/now_playing_shuffle"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/action_shuffle"
-            android:src="@drawable/ic_shuffle"
-            android:tint="@color/walkman_text_secondary" />
-
-        <ImageButton
-            android:id="@+id/now_playing_prev"
-            android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:layout_marginStart="10dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/action_prev"
-            android:src="@drawable/ic_skip_prev"
-            android:tint="@color/walkman_text_primary" />
-
-        <ImageButton
-            android:id="@+id/now_playing_play_pause"
-            android:layout_width="68dp"
-            android:layout_height="68dp"
-            android:layout_marginStart="12dp"
-            android:layout_marginEnd="12dp"
-            android:background="@drawable/bg_card_xperia"
-            android:contentDescription="@string/action_play_pause"
-            android:src="@drawable/ic_play"
-            android:tint="@color/walkman_accent_cyan" />
-
-        <ImageButton
-            android:id="@+id/now_playing_next"
-            android:layout_width="56dp"
-            android:layout_height="56dp"
-            android:layout_marginEnd="10dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/action_next"
-            android:src="@drawable/ic_skip_next"
-            android:tint="@color/walkman_text_primary" />
-
-        <ImageButton
-            android:id="@+id/now_playing_repeat"
-            android:layout_width="44dp"
-            android:layout_height="44dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:contentDescription="@string/action_repeat"
-            android:src="@drawable/ic_repeat"
-            android:tint="@color/walkman_text_secondary" />
     </LinearLayout>
 </LinearLayout>
