@@ -12,6 +12,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.inputmethod.InputMethodManager
+import androidx.annotation.ColorInt
 import androidx.core.content.ContextCompat
 import androidx.core.graphics.ColorUtils
 import androidx.transition.AutoTransition
@@ -23,6 +24,7 @@ import com.sonyericsson.music.databinding.ViewWalkmanFloatingChromeBinding
 import com.sonyericsson.music.model.PlaybackState
 import com.sonyericsson.music.model.RepeatMode
 import com.sonyericsson.music.model.TrackSource
+import com.sonyericsson.music.ui.player.SquareGawArtworkHelper
 import com.sonyericsson.ui.XperiaChrome
 
 enum class ChromeMode {
@@ -54,6 +56,8 @@ class WalkmanFloatingChromeController(
         private set
 
     private var lastIsPlaying: Boolean? = null
+    @ColorInt
+    private var nowPlayingAccentColor: Int? = null
     private val animHandler = Handler(Looper.getMainLooper())
     private var morphRunnable: Runnable? = null
 
@@ -107,6 +111,10 @@ class WalkmanFloatingChromeController(
             hamburgerShadow = binding.leftCircleShadow,
             surface = surface,
         )
+
+        binding.leftCircleShadow.alpha = 1f
+        binding.centerPillShadow.alpha = 1f
+        binding.rightCircleShadow.alpha = 1f
 
         val pillRadius = binding.root.resources.getDimension(com.sonyericsson.ui.R.dimen.xperia_ui_pill_radius)
         binding.centerPillShadow.background = GradientDrawable().apply {
@@ -200,12 +208,41 @@ class WalkmanFloatingChromeController(
         }
     }
 
+    fun setNowPlayingAccentColor(@ColorInt dominantColor: Int?) {
+        nowPlayingAccentColor = dominantColor
+        if (currentMode == ChromeMode.NOW_PLAYING) {
+            applyNowPlayingGlassStyle()
+        }
+    }
+
+    private fun applyNowPlayingGlassStyle() {
+        val baseTint = nowPlayingAccentColor ?: Color.rgb(37, 39, 43)
+        // Giảm bóng đặc phía dưới để kính giữ được sắc màu ảnh bìa phía sau thay vì bị xám đục
+        binding.leftCircleShadow.alpha = 0.20f
+        binding.centerPillShadow.alpha = 0.20f
+
+        val adaptiveTint = ColorUtils.setAlphaComponent(baseTint, 108)
+        binding.leftCircleGlass.apply {
+            enableAdaptiveTint = true
+            glassTint = adaptiveTint
+            blurAmount = 0.28f
+            enableChromaticDispersion = true
+        }
+        binding.centerPillGlass.apply {
+            enableAdaptiveTint = true
+            glassTint = adaptiveTint
+            blurAmount = 0.28f
+            enableChromaticDispersion = true
+        }
+    }
+
     fun setMode(mode: ChromeMode) {
+        // Luôn khôi phục alpha để tránh kẹt mờ khi drag-to-miniplayer chưa hoàn tất
+        binding.playerPillContent.alpha = 1f
+        binding.miniPlayerContent.alpha = 1f
         if (currentMode == mode) return
         val wasSearch = currentMode == ChromeMode.SEARCH
         currentMode = mode
-        binding.playerPillContent.alpha = 1f
-        binding.miniPlayerContent.alpha = 1f
 
         val transition = AutoTransition().apply { duration = 220L }
         TransitionManager.beginDelayedTransition(binding.floatingChromeRow as ViewGroup, transition)
@@ -222,6 +259,12 @@ class WalkmanFloatingChromeController(
         binding.miniPlayerContent.visibility = if (mode == ChromeMode.MINI_PLAYER) View.VISIBLE else View.GONE
         binding.playerPillContent.visibility = if (mode == ChromeMode.NOW_PLAYING) View.VISIBLE else View.GONE
         binding.searchPillContent.visibility = if (mode == ChromeMode.SEARCH) View.VISIBLE else View.GONE
+
+        if (mode == ChromeMode.NOW_PLAYING) {
+            applyNowPlayingGlassStyle()
+        } else {
+            applyDarkXperiaGlassStyle()
+        }
 
         val imm = binding.root.context.getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
         if (mode == ChromeMode.SEARCH) {
@@ -243,6 +286,9 @@ class WalkmanFloatingChromeController(
             if (state.shuffleEnabled) R.drawable.music_playview_shuffle_on_selector
             else R.drawable.music_playview_shuffle_off_selector
         )
+        binding.pillPlayerShuffle.clearColorFilter()
+        binding.pillPlayerShuffle.alpha = if (state.shuffleEnabled) 1f else 0.78f
+
         binding.pillPlayerRepeat.setImageResource(
             when (state.repeatMode) {
                 RepeatMode.ALL -> R.drawable.music_playview_repeat_all_selector
@@ -250,6 +296,8 @@ class WalkmanFloatingChromeController(
                 RepeatMode.OFF -> R.drawable.music_playview_repeat_off_selector
             }
         )
+        binding.pillPlayerRepeat.clearColorFilter()
+        binding.pillPlayerRepeat.alpha = if (state.repeatMode == RepeatMode.OFF) 0.78f else 1f
 
         if (track == null) {
             binding.miniPlayerTitle.setText(R.string.no_track_playing)
@@ -264,8 +312,8 @@ class WalkmanFloatingChromeController(
         binding.miniPlayerSubtitle.text = "${track.artist} • $sourceLabel"
         binding.miniPlayerProgress.progress = state.progressFraction
 
-        val sizePx = (40 * binding.root.resources.displayMetrics.density).toInt().coerceAtLeast(96)
-        val gawArt = com.sonyericsson.ui.XperiaAvatarArtworkHelper.generateArtwork(track.title, sizePx)
+        val sizePx = (40 * binding.root.resources.displayMetrics.density).toInt().coerceAtLeast(192)
+        val gawArt = SquareGawArtworkHelper.generateSquareArtwork(track.title, sizePx)
         val fallback = android.graphics.drawable.BitmapDrawable(binding.root.resources, gawArt)
         if (track.artworkUri != null) {
             binding.miniPlayerArt.load(track.artworkUri) {

@@ -25,6 +25,11 @@
     <string name="section_songs">Songs</string>
     <string name="section_folders">Folders</string>
     <string name="section_cloud">Google Drive</string>
+    <string name="section_timescape">Timescape™</string>
+    <string name="timescape_tab_listened">Listened</string>
+    <string name="timescape_tab_added">Added</string>
+    <string name="timescape_empty_day">No activity for this day</string>
+    <string name="timescape_sync_desc">Sync Timescape</string>
     <string name="section_equalizer">Sound enhancements</string>
     <string name="section_settings">Settings</string>
 
@@ -51,5 +56,5 @@
 
     <string name="music_update_notification_setting_header">About</string>
     <string name="setting_version_title">Walkman version</string>
-    <string name="setting_version_summary">8.5.A.3.4 Reborn · GAW 2.0</string>
+    <string name="setting_version_summary">8.5.A.3.5 Reborn · GAW 2.0</string>
 </resources>

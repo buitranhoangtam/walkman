@@ -22,7 +22,6 @@ import com.sonyericsson.music.databinding.ItemTrackCardBinding
 import com.sonyericsson.music.model.Track
 import com.sonyericsson.music.model.TrackSource
 import com.sonyericsson.music.ui.player.SquareGawArtworkHelper
-import com.sonyericsson.ui.XperiaAvatarArtworkHelper
 
 sealed interface LibraryListEntry {
     val stableId: String
@@ -209,8 +208,8 @@ class LibraryAdapter(
                 if (item.showMoreButton && onMoreClick != null) View.VISIBLE else View.GONE
             binding.cardMoreBtn.setOnClickListener { onMoreClick?.invoke(item) }
 
-            val fallbackSize = (48 * binding.root.resources.displayMetrics.density).toInt()
-            val fallbackBitmap = XperiaAvatarArtworkHelper.generateArtwork(item.title, fallbackSize)
+            val fallbackSize = (48 * binding.root.resources.displayMetrics.density).toInt().coerceAtLeast(192)
+            val fallbackBitmap = SquareGawArtworkHelper.generateSquareArtwork(item.title, fallbackSize)
 
             if (item.artworkUri != null) {
                 binding.cardArtwork.load(item.artworkUri) {

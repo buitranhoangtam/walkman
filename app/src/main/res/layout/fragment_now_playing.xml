@@ -70,6 +70,18 @@
                 android:src="@drawable/music_playview_pq_button_selector" />
 
             <ImageButton
+                android:id="@+id/now_playing_visualizer_btn"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:layout_marginStart="4dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="Visualizer"
+                android:padding="7dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_visualizer"
+                android:tint="@android:color/white" />
+
+            <ImageButton
                 android:id="@+id/now_playing_eq_btn"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
@@ -82,8 +94,8 @@
                 android:tint="@android:color/white" />
         </LinearLayout>
 
-        <!-- Ảnh bìa vuông lớn ở giữa giống tỉ lệ ảnh 3 (vuốt ngang Flick chuyển bài) -->
-        <FrameLayout
+        <!-- Ảnh bìa vuông lớn ở giữa (ViewPager2 trong khung vuông cố định) -->
+        <com.sonyericsson.music.ui.player.VerticalSwipeDismissLayout
             android:id="@+id/now_playing_flick_container"
             android:layout_width="match_parent"
             android:layout_height="0dp"
@@ -92,15 +104,17 @@
             android:layout_marginEnd="10dp"
             android:layout_marginBottom="20dp"
             android:layout_weight="1"
-            android:clipChildren="false"
-            android:clipToPadding="false">
+            android:clipChildren="true"
+            android:clipToPadding="true">
 
-            <ImageSwitcher
-                android:id="@+id/now_playing_artwork_switcher"
+            <androidx.viewpager2.widget.ViewPager2
+                android:id="@+id/now_playing_artwork_pager"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:layout_gravity="center" />
-        </FrameLayout>
+                android:layout_gravity="center"
+                android:clipChildren="true"
+                android:clipToPadding="true" />
+        </com.sonyericsson.music.ui.player.VerticalSwipeDismissLayout>
 
         <!-- Tên bài, Nghệ sĩ, Album căn giữa giống ảnh mẫu -->
         <TextView

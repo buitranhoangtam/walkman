@@ -14,8 +14,8 @@ android {
         applicationId = "com.sonyericsson.music"
         minSdk = 26
         targetSdk = 36
-        versionCode = 17435652
-        versionName = "8.5.A.3.4"
+        versionCode = 17435653
+        versionName = "8.5.A.3.5"
     }
 
     signingConfigs {

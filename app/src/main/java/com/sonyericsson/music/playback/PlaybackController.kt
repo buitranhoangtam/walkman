@@ -8,9 +8,11 @@ import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
+import com.sonyericsson.music.data.TimescapeRepository
 import com.sonyericsson.music.model.PlaybackState
 import com.sonyericsson.music.model.RepeatMode
 import com.sonyericsson.music.model.Track
+import com.sonyericsson.music.ui.player.SquareGawArtworkHelper
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -30,6 +32,11 @@ class PlaybackController(private val context: Context) {
     private var sleepTimerJob: Job? = null
     private var activeQueue: List<Track> = emptyList()
     private var audioEffects: WalkmanAudioEffects? = null
+
+    private var trackedTrack: Track? = null
+    private var activeSessionStartMs: Long = 0L
+    private var activeSegmentStartMs: Long = 0L
+    private var accumulatedListenMs: Long = 0L
 
     private val _state = MutableStateFlow(PlaybackState())
     val state: StateFlow<PlaybackState> = _state.asStateFlow()
@@ -66,6 +73,13 @@ class PlaybackController(private val context: Context) {
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
+            val now = System.currentTimeMillis()
+            if (isPlaying) {
+                if (activeSessionStartMs == 0L) activeSessionStartMs = now
+                if (activeSegmentStartMs == 0L) activeSegmentStartMs = now
+            } else {
+                flushTimescapeSession(resetSession = false)
+            }
             syncStateFromPlayer()
             if (isPlaying) startProgressLoop() else stopProgressLoop()
         }
@@ -134,19 +148,30 @@ class PlaybackController(private val context: Context) {
         }
     }
 
-    private fun Track.toMediaItem(): MediaItem =
-        MediaItem.Builder()
+    private fun Track.toMediaItem(): MediaItem {
+        val artUri = artworkUri
+        val hasLocalArt = artUri != null && runCatching {
+            context.contentResolver.openAssetFileDescriptor(artUri, "r")?.use { true } ?: false
+        }.getOrDefault(false)
+
+        val metaBuilder = MediaMetadata.Builder()
+            .setTitle(title)
+            .setArtist(artist)
+            .setAlbumTitle(album)
+
+        if (hasLocalArt) {
+            metaBuilder.setArtworkUri(artworkUri)
+        } else {
+            val gawBytes = SquareGawArtworkHelper.generateSquareArtworkJpeg(title, 384)
+            metaBuilder.setArtworkData(gawBytes, MediaMetadata.PICTURE_TYPE_FRONT_COVER)
+        }
+
+        return MediaItem.Builder()
             .setMediaId(id.toString())
             .setUri(contentUri)
-            .setMediaMetadata(
-                MediaMetadata.Builder()
-                    .setTitle(title)
-                    .setArtist(artist)
-                    .setAlbumTitle(album)
-                    .setArtworkUri(artworkUri)
-                    .build()
-            )
+            .setMediaMetadata(metaBuilder.build())
             .build()
+    }
 
     fun togglePlayPause() {
         val player = controller ?: return
@@ -203,10 +228,43 @@ class PlaybackController(private val context: Context) {
         }
     }
 
+    private fun flushTimescapeSession(resetSession: Boolean) {
+        val now = System.currentTimeMillis()
+        if (activeSegmentStartMs > 0L) {
+            accumulatedListenMs += (now - activeSegmentStartMs).coerceAtLeast(0L)
+            activeSegmentStartMs = if (!resetSession && controller?.isPlaying == true) now else 0L
+        }
+        val track = trackedTrack
+        if (track != null && activeSessionStartMs > 0L && accumulatedListenMs >= 3000L) {
+            TimescapeRepository.recordListenSession(
+                context = context.applicationContext,
+                track = track,
+                startedAtMs = activeSessionStartMs,
+                durationListenedMs = accumulatedListenMs,
+            )
+        }
+        if (resetSession) {
+            trackedTrack = null
+            activeSessionStartMs = 0L
+            activeSegmentStartMs = 0L
+            accumulatedListenMs = 0L
+        }
+    }
+
     private fun syncStateFromPlayer() {
         val player = controller ?: return
         val index = player.currentMediaItemIndex
         val current = activeQueue.getOrNull(index)
+        if (current?.id != trackedTrack?.id) {
+            flushTimescapeSession(resetSession = true)
+            if (current != null) {
+                val now = System.currentTimeMillis()
+                trackedTrack = current
+                activeSessionStartMs = now
+                activeSegmentStartMs = if (player.isPlaying) now else 0L
+                accumulatedListenMs = 0L
+            }
+        }
         if (current != null && current.id != _state.value.currentTrack?.id) {
             (context.applicationContext as? com.sonyericsson.music.WalkmanApp)
                 ?.preferences?.recordRecentlyPlayed(current.id)

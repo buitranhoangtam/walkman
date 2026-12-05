@@ -7,13 +7,10 @@ import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.Bundle
-import android.view.GestureDetector
 import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.AnimationUtils
-import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.SeekBar
 import androidx.core.content.ContextCompat
@@ -25,12 +22,18 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import androidx.palette.graphics.Palette
+import androidx.recyclerview.widget.DiffUtil
+import androidx.recyclerview.widget.ListAdapter
+import androidx.recyclerview.widget.RecyclerView
+import androidx.viewpager2.widget.ViewPager2
 import coil.imageLoader
+import coil.load
 import coil.request.ImageRequest
 import com.sonyericsson.music.R
 import com.sonyericsson.music.WalkmanApp
 import com.sonyericsson.music.databinding.FragmentNowPlayingBinding
 import com.sonyericsson.music.model.PlaybackState
+import com.sonyericsson.music.model.Track
 import com.sonyericsson.music.model.TrackSource
 import com.sonyericsson.music.playback.PlaybackController
 import kotlinx.coroutines.launch
@@ -43,12 +46,16 @@ class NowPlayingFragment : Fragment() {
 
     private var isSeeking = false
     private var lastTrackId: Long? = null
-    private var lastTrackIndex: Int = -1
-    private var pendingDirection: Int = 0 // 1 = forward, -1 = back
+    private var lastQueueIds: List<Long> = emptyList()
+    private var isUserDraggingPager = false
+    private var isProgrammaticPageChange = false
+    private lateinit var artworkAdapter: ArtworkPagerAdapter
 
     var onOpenEqualizer: (() -> Unit)? = null
+    var onOpenVisualizer: (() -> Unit)? = null
     var onStartShrinkDismiss: (() -> Unit)? = null
     var onDragShrinkProgress: ((Float) -> Unit)? = null
+    var onArtworkPaletteColor: ((Int) -> Unit)? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -64,7 +71,7 @@ class NowPlayingFragment : Fragment() {
         val app = requireActivity().application as WalkmanApp
         val controller = app.playbackController
 
-        setupArtworkSwitcher()
+        setupArtworkPager(controller)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             binding.nowPlayingBlurBg.setRenderEffect(
                 RenderEffect.createBlurEffect(90f, 90f, Shader.TileMode.CLAMP)
@@ -80,6 +87,7 @@ class NowPlayingFragment : Fragment() {
 
         runEnterTransitionFromMiniPlayer()
 
+        binding.nowPlayingVisualizerBtn.setOnClickListener { onOpenVisualizer?.invoke() }
         binding.nowPlayingEqBtn.setOnClickListener { onOpenEqualizer?.invoke() }
         binding.nowPlayingQueueBtn.setOnClickListener {
             PlayQueueBottomSheet().show(childFragmentManager, "play_queue")
@@ -117,22 +125,41 @@ class NowPlayingFragment : Fragment() {
     }
 
     fun markNextTransitionDirection(direction: Int) {
-        pendingDirection = direction
+        // ViewPager2 tự xử lý hướng trượt theo chỉ số bài hát
     }
 
     fun triggerShrinkDismiss() {
         dismissWithShrinkToMiniPlayer()
     }
 
-    private fun setupArtworkSwitcher() {
-        binding.nowPlayingArtworkSwitcher.setFactory {
-            ImageView(requireContext()).apply {
-                layoutParams = FrameLayout.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                )
-                scaleType = ImageView.ScaleType.FIT_CENTER
+    private fun setupArtworkPager(controller: PlaybackController) {
+        artworkAdapter = ArtworkPagerAdapter()
+        binding.nowPlayingArtworkPager.apply {
+            adapter = artworkAdapter
+            offscreenPageLimit = 1
+            clipChildren = true
+            clipToPadding = true
+            (getChildAt(0) as? RecyclerView)?.apply {
+                clipChildren = true
+                clipToPadding = true
             }
+            registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
+                override fun onPageScrollStateChanged(state: Int) {
+                    when (state) {
+                        ViewPager2.SCROLL_STATE_DRAGGING -> isUserDraggingPager = true
+                        ViewPager2.SCROLL_STATE_IDLE -> isUserDraggingPager = false
+                    }
+                }
+
+                override fun onPageSelected(position: Int) {
+                    if (!isProgrammaticPageChange && isUserDraggingPager) {
+                        val queue = controller.state.value.queue
+                        if (position in queue.indices && position != controller.state.value.currentIndex) {
+                            controller.skipToQueueIndex(position)
+                        }
+                    }
+                }
+            })
         }
     }
 
@@ -177,124 +204,117 @@ class NowPlayingFragment : Fragment() {
         val density = resources.displayMetrics.density
         val touchSlop = android.view.ViewConfiguration.get(requireContext()).scaledTouchSlop
         val dismissThresholdPx = 100f * density
-        val flickMinDxPx = 72f * density
-        var downX = 0f
         var downY = 0f
+        var downX = 0f
         var isDraggingDown = false
         var isDismissing = false
         var dragTargetCenterX = 0f
         var dragTargetCenterY = 0f
         var dragTargetSize = 1f
 
-        val flickDetector = GestureDetector(requireContext(), object : GestureDetector.SimpleOnGestureListener() {
-            override fun onDown(e: MotionEvent): Boolean = true
+        fun captureDragMetrics() {
+            val loc = IntArray(2)
+            binding.nowPlayingFlickContainer.getLocationInWindow(loc)
+            val w = binding.nowPlayingFlickContainer.width.coerceAtLeast(1)
+            val h = binding.nowPlayingFlickContainer.height.coerceAtLeast(1)
+            dragTargetSize = minOf(w, h).toFloat()
+            dragTargetCenterX = loc[0] + w / 2f
+            dragTargetCenterY = loc[1] + h / 2f
+        }
 
-            override fun onFling(
-                e1: MotionEvent?,
-                e2: MotionEvent,
-                velocityX: Float,
-                velocityY: Float,
-            ): Boolean {
-                if (isDraggingDown || isDismissing) return false
-                val dx = e2.x - (e1?.x ?: e2.x)
-                val dy = e2.y - (e1?.y ?: e2.y)
-                if (abs(dx) > abs(dy) * 1.8f && abs(dx) > flickMinDxPx && abs(velocityX) > 450f) {
-                    if (dx < 0) {
-                        pendingDirection = 1
-                        controller.next()
-                    } else {
-                        pendingDirection = -1
-                        controller.previous()
-                    }
-                    return true
+        fun applyVerticalDrag(clampedY: Float) {
+            val progress = (clampedY / (420f * density)).coerceIn(0f, 1f)
+            val originX = arguments?.getInt(ARG_ORIGIN_X, -1) ?: -1
+            val originY = arguments?.getInt(ARG_ORIGIN_Y, -1) ?: -1
+            val originSize = arguments?.getInt(ARG_ORIGIN_SIZE, 0) ?: 0
+
+            if (originX >= 0 && originY >= 0 && originSize > 0) {
+                val endScale = (originSize / dragTargetSize).coerceIn(0.08f, 0.5f)
+                val curScale = 1f - (1f - endScale) * progress
+                binding.nowPlayingFlickContainer.scaleX = curScale
+                binding.nowPlayingFlickContainer.scaleY = curScale
+                binding.nowPlayingFlickContainer.translationX = (originX - dragTargetCenterX) * progress
+                binding.nowPlayingFlickContainer.translationY = (originY - dragTargetCenterY) * progress
+            } else {
+                binding.nowPlayingFlickContainer.translationY = clampedY
+                val s = 1f - 0.55f * progress
+                binding.nowPlayingFlickContainer.scaleX = s
+                binding.nowPlayingFlickContainer.scaleY = s
+            }
+
+            val bgAlpha = (1f - progress * 0.9f).coerceIn(0.05f, 1f)
+            binding.nowPlayingBlurBg.alpha = bgAlpha
+            binding.nowPlayingScrim.alpha = bgAlpha
+            binding.nowPlayingTitle.alpha = bgAlpha
+            binding.nowPlayingArtist.alpha = bgAlpha
+            binding.nowPlayingAlbum.alpha = bgAlpha
+            binding.nowPlayingSeekbar.alpha = bgAlpha
+            onDragShrinkProgress?.invoke(progress)
+        }
+
+        fun releaseVerticalDrag(movedY: Float) {
+            if (movedY > dismissThresholdPx) {
+                isDismissing = true
+                dismissWithShrinkToMiniPlayer()
+            } else {
+                onDragShrinkProgress?.invoke(0f)
+                binding.nowPlayingFlickContainer.animate()
+                    .scaleX(1f).scaleY(1f).translationX(0f).translationY(0f)
+                    .setDuration(180L).start()
+                binding.nowPlayingBlurBg.animate().alpha(1f).setDuration(180L).start()
+                binding.nowPlayingScrim.animate().alpha(1f).setDuration(180L).start()
+                binding.nowPlayingTitle.animate().alpha(1f).setDuration(180L).start()
+                binding.nowPlayingArtist.animate().alpha(1f).setDuration(180L).start()
+                binding.nowPlayingAlbum.animate().alpha(1f).setDuration(180L).start()
+                binding.nowPlayingSeekbar.animate().alpha(1f).setDuration(180L).start()
+            }
+        }
+
+        binding.nowPlayingFlickContainer.apply {
+            canInterceptVerticalDown = { !isDismissing && !isUserDraggingPager }
+            onVerticalDragDown = { dy ->
+                if (!isDraggingDown) {
+                    isDraggingDown = true
+                    captureDragMetrics()
                 }
-                return false
+                applyVerticalDrag(dy)
             }
-        })
+            onVerticalDragRelease = { dy ->
+                if (isDraggingDown) {
+                    isDraggingDown = false
+                    releaseVerticalDrag(dy)
+                }
+            }
+        }
 
-        fun createTouchHandler(allowHorizontalFlick: Boolean) = View.OnTouchListener { view, event ->
-            if (isDismissing) return@OnTouchListener true
-            if (allowHorizontalFlick) {
-                flickDetector.onTouchEvent(event)
-            }
+        binding.nowPlayingRoot.setOnTouchListener { _, event ->
+            if (isDismissing) return@setOnTouchListener true
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = event.rawX
                     downY = event.rawY
                     isDraggingDown = false
-                    val loc = IntArray(2)
-                    binding.nowPlayingFlickContainer.getLocationInWindow(loc)
-                    val w = binding.nowPlayingFlickContainer.width.coerceAtLeast(1)
-                    val h = binding.nowPlayingFlickContainer.height.coerceAtLeast(1)
-                    dragTargetSize = minOf(w, h).toFloat()
-                    dragTargetCenterX = loc[0] + w / 2f
-                    dragTargetCenterY = loc[1] + h / 2f
+                    captureDragMetrics()
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - downX
                     val dy = event.rawY - downY
                     if (!isDraggingDown && dy > touchSlop && dy > abs(dx) * 1.15f) {
                         isDraggingDown = true
-                        view.parent?.requestDisallowInterceptTouchEvent(true)
                     }
                     if (isDraggingDown) {
-                        val clampedY = dy.coerceAtLeast(0f)
-                        val progress = (clampedY / (420f * density)).coerceIn(0f, 1f)
-                        val originX = arguments?.getInt(ARG_ORIGIN_X, -1) ?: -1
-                        val originY = arguments?.getInt(ARG_ORIGIN_Y, -1) ?: -1
-                        val originSize = arguments?.getInt(ARG_ORIGIN_SIZE, 0) ?: 0
-
-                        if (originX >= 0 && originY >= 0 && originSize > 0) {
-                            val endScale = (originSize / dragTargetSize).coerceIn(0.08f, 0.5f)
-                            val curScale = 1f - (1f - endScale) * progress
-                            binding.nowPlayingFlickContainer.scaleX = curScale
-                            binding.nowPlayingFlickContainer.scaleY = curScale
-                            binding.nowPlayingFlickContainer.translationX = (originX - dragTargetCenterX) * progress
-                            binding.nowPlayingFlickContainer.translationY = (originY - dragTargetCenterY) * progress
-                        } else {
-                            binding.nowPlayingFlickContainer.translationY = clampedY
-                            val s = 1f - 0.55f * progress
-                            binding.nowPlayingFlickContainer.scaleX = s
-                            binding.nowPlayingFlickContainer.scaleY = s
-                        }
-
-                        val bgAlpha = (1f - progress * 0.9f).coerceIn(0.05f, 1f)
-                        binding.nowPlayingBlurBg.alpha = bgAlpha
-                        binding.nowPlayingScrim.alpha = bgAlpha
-                        binding.nowPlayingTitle.alpha = bgAlpha
-                        binding.nowPlayingArtist.alpha = bgAlpha
-                        binding.nowPlayingAlbum.alpha = bgAlpha
-                        binding.nowPlayingSeekbar.alpha = bgAlpha
-                        onDragShrinkProgress?.invoke(progress)
+                        applyVerticalDrag(dy.coerceAtLeast(0f))
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     if (isDraggingDown) {
-                        val movedY = (event.rawY - downY).coerceAtLeast(0f)
-                        if (movedY > dismissThresholdPx) {
-                            isDismissing = true
-                            dismissWithShrinkToMiniPlayer()
-                        } else {
-                            onDragShrinkProgress?.invoke(0f)
-                            binding.nowPlayingFlickContainer.animate()
-                                .scaleX(1f).scaleY(1f).translationX(0f).translationY(0f)
-                                .setDuration(180L).start()
-                            binding.nowPlayingBlurBg.animate().alpha(1f).setDuration(180L).start()
-                            binding.nowPlayingScrim.animate().alpha(1f).setDuration(180L).start()
-                            binding.nowPlayingTitle.animate().alpha(1f).setDuration(180L).start()
-                            binding.nowPlayingArtist.animate().alpha(1f).setDuration(180L).start()
-                            binding.nowPlayingAlbum.animate().alpha(1f).setDuration(180L).start()
-                            binding.nowPlayingSeekbar.animate().alpha(1f).setDuration(180L).start()
-                        }
                         isDraggingDown = false
+                        releaseVerticalDrag((event.rawY - downY).coerceAtLeast(0f))
                     }
                 }
             }
             true
         }
-
-        binding.nowPlayingRoot.setOnTouchListener(createTouchHandler(allowHorizontalFlick = false))
-        binding.nowPlayingFlickContainer.setOnTouchListener(createTouchHandler(allowHorizontalFlick = true))
     }
 
     private fun dismissWithShrinkToMiniPlayer() {
@@ -404,39 +424,38 @@ class NowPlayingFragment : Fragment() {
             binding.nowPlayingTimerBadge.visibility = View.INVISIBLE
         }
 
+        val queueIds = state.queue.map { it.id }
+        if (queueIds != lastQueueIds) {
+            lastQueueIds = queueIds
+            artworkAdapter.submitList(state.queue)
+        }
+
+        if (state.currentIndex in state.queue.indices &&
+            binding.nowPlayingArtworkPager.currentItem != state.currentIndex &&
+            !isUserDraggingPager
+        ) {
+            val isFirstLoad = lastTrackId == null
+            isProgrammaticPageChange = true
+            binding.nowPlayingArtworkPager.setCurrentItem(state.currentIndex, !isFirstLoad)
+            binding.nowPlayingArtworkPager.post { isProgrammaticPageChange = false }
+        }
+
         if (lastTrackId != track.id) {
-            val dir = when {
-                pendingDirection != 0 -> pendingDirection
-                lastTrackIndex >= 0 && state.currentIndex < lastTrackIndex -> -1
-                else -> 1
-            }
-            pendingDirection = 0
             val isFirstLoad = lastTrackId == null
             lastTrackId = track.id
-            lastTrackIndex = state.currentIndex
 
             if (!isFirstLoad) {
-                if (dir >= 0) {
-                    binding.nowPlayingArtworkSwitcher.inAnimation =
-                        AnimationUtils.loadAnimation(requireContext(), R.anim.album_art_forward_in)
-                    binding.nowPlayingArtworkSwitcher.outAnimation =
-                        AnimationUtils.loadAnimation(requireContext(), R.anim.album_art_forward_out)
-                } else {
-                    binding.nowPlayingArtworkSwitcher.inAnimation =
-                        AnimationUtils.loadAnimation(requireContext(), R.anim.album_art_back_in)
-                    binding.nowPlayingArtworkSwitcher.outAnimation =
-                        AnimationUtils.loadAnimation(requireContext(), R.anim.album_art_back_out)
+                listOf(binding.nowPlayingTitle, binding.nowPlayingArtist, binding.nowPlayingAlbum).forEach { tv ->
+                    tv.alpha = 0.25f
+                    tv.animate().alpha(1f).setDuration(260L).start()
                 }
-            } else {
-                binding.nowPlayingArtworkSwitcher.inAnimation = null
-                binding.nowPlayingArtworkSwitcher.outAnimation = null
             }
 
-            loadArtworkOrGaw(track.title, track.artworkUri)
+            loadBlurredBackgroundForTrack(track.title, track.artworkUri)
         }
     }
 
-    private fun loadArtworkOrGaw(title: String, artworkUri: android.net.Uri?) {
+    private fun loadBlurredBackgroundForTrack(title: String, artworkUri: android.net.Uri?) {
         val ctx = requireContext()
         val gawFallback = generateSquareGawBitmap(title)
         if (artworkUri == null) {
@@ -454,7 +473,6 @@ class NowPlayingFragment : Fragment() {
                     if (bmp != null) {
                         applyArtworkAndBlurredBackground(bmp)
                     } else {
-                        binding.nowPlayingArtworkSwitcher.setImageDrawable(drawable)
                         binding.nowPlayingBlurBg.setImageDrawable(drawable)
                     }
                 },
@@ -474,17 +492,17 @@ class NowPlayingFragment : Fragment() {
 
     private fun applyArtworkAndBlurredBackground(bitmap: Bitmap) {
         if (_binding == null) return
-        val drawable = BitmapDrawable(resources, bitmap)
-        binding.nowPlayingArtworkSwitcher.setImageDrawable(drawable)
         binding.nowPlayingBlurBg.setImageBitmap(bitmap)
 
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
-            Palette.from(bitmap).generate { palette ->
-                if (_binding == null) return@generate
-                val base = ContextCompat.getColor(requireContext(), R.color.walkman_bg_canvas)
-                val dominant = palette?.getDarkMutedColor(base)
-                    ?: palette?.getDarkVibrantColor(base)
-                    ?: base
+        Palette.from(bitmap).generate { palette ->
+            if (_binding == null) return@generate
+            val base = ContextCompat.getColor(requireContext(), R.color.walkman_bg_canvas)
+            val dominant = palette?.getDarkMutedColor(base)
+                ?: palette?.getDarkVibrantColor(base)
+                ?: palette?.getMutedColor(base)
+                ?: base
+            onArtworkPaletteColor?.invoke(dominant)
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
                 binding.nowPlayingRoot.background = GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
                     intArrayOf(dominant, base),
@@ -500,8 +518,46 @@ class NowPlayingFragment : Fragment() {
         return String.format(Locale.US, "%d:%02d", min, sec)
     }
 
+    private inner class ArtworkPagerAdapter :
+        ListAdapter<Track, ArtworkPagerAdapter.Holder>(TRACK_DIFF) {
+
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Holder {
+            val imageView = ImageView(parent.context).apply {
+                layoutParams = ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                )
+                scaleType = ImageView.ScaleType.CENTER_CROP
+            }
+            return Holder(imageView)
+        }
+
+        override fun onBindViewHolder(holder: Holder, position: Int) {
+            holder.bind(getItem(position))
+        }
+
+        inner class Holder(private val imageView: ImageView) : RecyclerView.ViewHolder(imageView) {
+            fun bind(track: Track) {
+                val fallback = BitmapDrawable(imageView.resources, generateSquareGawBitmap(track.title))
+                if (track.artworkUri != null) {
+                    imageView.load(track.artworkUri) {
+                        placeholder(fallback)
+                        error(fallback)
+                    }
+                } else {
+                    imageView.setImageDrawable(fallback)
+                }
+            }
+        }
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
     }
+}
+
+private val TRACK_DIFF = object : DiffUtil.ItemCallback<Track>() {
+    override fun areItemsTheSame(oldItem: Track, newItem: Track) = oldItem.id == newItem.id
+    override fun areContentsTheSame(oldItem: Track, newItem: Track) = oldItem == newItem
 }

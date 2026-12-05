@@ -15,10 +15,12 @@ import android.util.LruCache
 import androidx.core.content.res.ResourcesCompat
 import com.sonyericsson.music.R
 import com.sonyericsson.ui.XperiaAvatarArtworkHelper
+import java.io.ByteArrayOutputStream
 import kotlin.math.min
 
 object SquareGawArtworkHelper {
     private val cache = LruCache<String, Bitmap>(64)
+    private val jpegCache = LruCache<String, ByteArray>(64)
     private var cachedSfTypeface: Typeface? = null
 
     fun init(context: Context) {
@@ -68,6 +70,19 @@ object SquareGawArtworkHelper {
         return bmp
     }
 
+    fun generateSquareArtworkJpeg(label: String, sizePx: Int = 384): ByteArray {
+        val safeName = label.trim().ifBlank { "Sony Xperia" }
+        val key = "${safeName}_$sizePx"
+        jpegCache.get(key)?.let { return it }
+
+        val bmp = generateSquareArtwork(safeName, sizePx)
+        val out = ByteArrayOutputStream()
+        bmp.compress(Bitmap.CompressFormat.JPEG, 88, out)
+        val bytes = out.toByteArray()
+        jpegCache.put(key, bytes)
+        return bytes
+    }
+
     private fun drawLetter(canvas: Canvas, ch: Char, alpha: Int, x: Float, y: Float) {
         if (ch == ' ') return
         val baseFont = cachedSfTypeface ?: Typeface.SANS_SERIF
@@ -80,7 +95,10 @@ object SquareGawArtworkHelper {
             typeface = heavyTypeface
             isFakeBoldText = true
             textSize = if (isDoubleByteCharacter(ch)) 1.38f else 1.8f
-            style = Paint.Style.FILL
+            style = Paint.Style.FILL_AND_STROKE
+            strokeWidth = 0.065f
+            strokeJoin = Paint.Join.ROUND
+            strokeCap = Paint.Cap.ROUND
         }
 
         val c = Color.argb(min(255, (alpha * 0.55f).toInt()), 255, 255, 255)

@@ -27,6 +27,7 @@ import com.sonyericsson.music.ui.chrome.WalkmanFloatingChromeController
 import com.sonyericsson.music.ui.library.LibraryFragment
 import com.sonyericsson.music.ui.player.EqualizerFragment
 import com.sonyericsson.music.ui.player.NowPlayingFragment
+import com.sonyericsson.music.ui.player.VisualizerFragment
 import com.sonyericsson.ui.XperiaDrawer
 import kotlinx.coroutines.launch
 
@@ -100,6 +101,7 @@ class MainActivity : AppCompatActivity() {
             lastTopInset = sysBars.top
             val current = supportFragmentManager.findFragmentById(R.id.main_content_container)
             val fullBleed = current is NowPlayingFragment ||
+                current is VisualizerFragment ||
                 (current is LibraryFragment && libraryFragment.isHomeOverview())
             binding.mainContentContainer.updatePadding(
                 top = if (fullBleed) 0 else lastTopInset
@@ -161,6 +163,7 @@ class MainActivity : AppCompatActivity() {
             DrawerMenuItem("songs", getString(R.string.section_songs), R.drawable.ic_music_note),
             DrawerMenuItem("folders", getString(R.string.section_folders), R.drawable.ic_folder),
             DrawerMenuItem("cloud", getString(R.string.section_cloud), R.drawable.ic_cloud),
+            DrawerMenuItem("timescape", getString(R.string.section_timescape), R.drawable.ic_timescape),
             DrawerMenuItem("eq", getString(R.string.section_equalizer), R.drawable.ic_equalizer),
             DrawerMenuItem("settings", getString(R.string.section_settings), R.drawable.ic_settings),
         )
@@ -182,6 +185,7 @@ class MainActivity : AppCompatActivity() {
             "songs" -> switchToSection(LibrarySection.SONGS, id)
             "folders" -> switchToSection(LibrarySection.FOLDERS, id)
             "cloud" -> switchToSection(LibrarySection.CLOUD, id)
+            "timescape" -> startActivity(Intent(this, TimescapeActivity::class.java))
             "eq" -> openEqualizer()
             "settings" -> startActivity(Intent(this, SettingsActivity::class.java))
         }
@@ -204,12 +208,16 @@ class MainActivity : AppCompatActivity() {
         binding.floatingChrome.miniPlayerArt.getLocationInWindow(miniArtLoc)
         val fragment = NowPlayingFragment().apply {
             onOpenEqualizer = { openEqualizer() }
+            onOpenVisualizer = { openVisualizer() }
             onDragShrinkProgress = { progress ->
                 chromeController.updateDragToMiniProgress(progress)
             }
             onStartShrinkDismiss = {
                 chromeController.setBackMode(isLibraryDrilled)
                 chromeController.setMode(ChromeMode.MINI_PLAYER)
+            }
+            onArtworkPaletteColor = { dominant ->
+                chromeController.setNowPlayingAccentColor(dominant)
             }
             arguments = Bundle().apply {
                 putInt(NowPlayingFragment.ARG_ORIGIN_X, miniArtLoc[0] + binding.floatingChrome.miniPlayerArt.width / 2)
@@ -238,6 +246,21 @@ class MainActivity : AppCompatActivity() {
             .commit()
     }
 
+    private fun openVisualizer() {
+        val current = supportFragmentManager.findFragmentById(R.id.main_content_container)
+        if (current is VisualizerFragment) return
+        supportFragmentManager.beginTransaction()
+            .setCustomAnimations(
+                R.anim.xperia_timescape_enter,
+                R.anim.xperia_timescape_exit,
+                R.anim.xperia_timescape_enter,
+                R.anim.xperia_timescape_exit,
+            )
+            .add(R.id.main_content_container, VisualizerFragment(), TAG_VISUALIZER)
+            .addToBackStack(TAG_VISUALIZER)
+            .commit()
+    }
+
     private fun handleLeftCircleClick() {
         if (chromeController.isBackMode) {
             onBackPressedDispatcher.onBackPressed()
@@ -258,10 +281,15 @@ class MainActivity : AppCompatActivity() {
 
         if (!chromeController.isSearchExpanded) {
             chromeController.setMode(
-                if (current is NowPlayingFragment) ChromeMode.NOW_PLAYING else ChromeMode.MINI_PLAYER
+                if (current is NowPlayingFragment || current is VisualizerFragment) {
+                    ChromeMode.NOW_PLAYING
+                } else {
+                    ChromeMode.MINI_PLAYER
+                }
             )
         }
         val fullBleed = current is NowPlayingFragment ||
+            current is VisualizerFragment ||
             ((current == null || current is LibraryFragment) && libraryFragment.isHomeOverview())
         binding.mainContentContainer.updatePadding(
             top = if (fullBleed) 0 else lastTopInset
@@ -333,5 +361,6 @@ class MainActivity : AppCompatActivity() {
         private const val TAG_LIBRARY = "library"
         private const val TAG_NOW_PLAYING = "now_playing"
         private const val TAG_EQUALIZER = "equalizer"
+        private const val TAG_VISUALIZER = "visualizer"
     }
 }

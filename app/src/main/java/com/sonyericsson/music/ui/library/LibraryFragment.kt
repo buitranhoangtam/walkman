@@ -20,6 +20,8 @@ import com.sonyericsson.music.model.LibrarySection
 import com.sonyericsson.music.model.Playlist
 import com.sonyericsson.music.model.Track
 import com.sonyericsson.music.model.TrackSource
+import java.text.Normalizer
+import java.util.Locale
 import com.sonyericsson.music.ui.player.PlayQueueBottomSheet
 import kotlinx.coroutines.launch
 
@@ -123,19 +125,18 @@ class LibraryFragment : Fragment() {
     private fun renderList() {
         if (_binding == null) return
         val app = requireActivity().application as WalkmanApp
-        val query = activeQuery.lowercase()
-
-        if (query.isNotEmpty()) {
-            binding.librarySectionHeader.visibility = View.VISIBLE
-            binding.librarySectionHeader.text = getString(R.string.action_search)
-            val searchable = allTracks + cloudTracks
-            val matched = searchable.filter {
-                it.title.lowercase().contains(query) ||
-                    it.artist.lowercase().contains(query) ||
-                    it.album.lowercase().contains(query)
+        if (activeQuery.isNotEmpty()) {
+            val queryTokens = normalizeForSearch(activeQuery)
+                .split(WHITESPACE_REGEX)
+                .filter { it.isNotEmpty() }
+            if (queryTokens.isNotEmpty()) {
+                binding.librarySectionHeader.visibility = View.VISIBLE
+                binding.librarySectionHeader.text = getString(R.string.action_search)
+                val searchable = allTracks + cloudTracks
+                val matched = searchable.filter { matchesTokens(it, queryTokens) }
+                submitTrackCards(matched)
+                return
             }
-            submitTrackCards(matched)
-            return
         }
 
         val drilled = drillTracks
@@ -380,6 +381,19 @@ class LibraryFragment : Fragment() {
         )
     }
 
+    private fun normalizeForSearch(input: String): String {
+        val decomposed = Normalizer.normalize(input, Normalizer.Form.NFD)
+        return DIACRITICS_REGEX.replace(decomposed, "")
+            .replace('đ', 'd')
+            .replace('Đ', 'D')
+            .lowercase(Locale.ROOT)
+    }
+
+    private fun matchesTokens(track: Track, queryTokens: List<String>): Boolean {
+        val haystack = normalizeForSearch("${track.title} ${track.artist} ${track.album}")
+        return queryTokens.all { token -> haystack.contains(token) }
+    }
+
     override fun onDestroyView() {
         super.onDestroyView()
         _binding = null
@@ -391,5 +405,7 @@ class LibraryFragment : Fragment() {
         private const val TAG_NEW = "see_new"
         private const val TAG_FAV = "see_fav"
         private const val TAG_ALL_SONGS = "see_all_songs"
+        private val DIACRITICS_REGEX = Regex("\\p{InCombiningDiacriticalMarks}+")
+        private val WHITESPACE_REGEX = Regex("\\s+")
     }
 }
