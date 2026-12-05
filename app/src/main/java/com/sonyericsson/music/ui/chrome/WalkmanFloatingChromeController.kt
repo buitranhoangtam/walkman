@@ -253,7 +253,7 @@ class WalkmanFloatingChromeController(
         )
         binding.centerPillContainer.layoutParams = pillParams
 
-        binding.leftCircleContainer.visibility = if (mode == ChromeMode.SEARCH) View.GONE else View.VISIBLE
+        binding.leftCircleContainer.visibility = if (mode == ChromeMode.MINI_PLAYER) View.VISIBLE else View.GONE
         binding.rightCircleContainer.visibility = if (mode == ChromeMode.MINI_PLAYER) View.VISIBLE else View.GONE
 
         binding.miniPlayerContent.visibility = if (mode == ChromeMode.MINI_PLAYER) View.VISIBLE else View.GONE
