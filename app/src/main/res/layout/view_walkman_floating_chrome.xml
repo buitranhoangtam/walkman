@@ -126,13 +126,13 @@
 
                 <ImageButton
                     android:id="@+id/mini_player_play_pause"
-                    android:layout_width="40dp"
-                    android:layout_height="40dp"
+                    android:layout_width="42dp"
+                    android:layout_height="42dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/action_play_pause"
-                    android:padding="8dp"
-                    android:src="@drawable/ic_play"
-                    android:tint="@color/walkman_text_primary" />
+                    android:padding="6dp"
+                    android:scaleType="centerInside"
+                    android:src="@drawable/mini_play_pause_00001" />
             </LinearLayout>
 
             <!-- Mode 2: Now Playing 5-Button Controls inside Pill -->

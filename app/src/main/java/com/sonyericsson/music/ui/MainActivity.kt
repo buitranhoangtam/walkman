@@ -37,6 +37,7 @@ class MainActivity : AppCompatActivity() {
 
     private val libraryFragment = LibraryFragment()
     private var isLibraryDrilled = false
+    private var lastTopInset = 0
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -91,7 +92,11 @@ class MainActivity : AppCompatActivity() {
         ViewCompat.setOnApplyWindowInsetsListener(binding.rootContainer) { _, insets ->
             val sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
             val ime = insets.getInsets(WindowInsetsCompat.Type.ime())
-            binding.mainContentContainer.updatePadding(top = sysBars.top)
+            lastTopInset = sysBars.top
+            val current = supportFragmentManager.findFragmentById(R.id.main_content_container)
+            binding.mainContentContainer.updatePadding(
+                top = if (current is NowPlayingFragment) 0 else lastTopInset
+            )
 
             val chromeParams = binding.floatingChrome.floatingChromeRow.layoutParams
                 as android.view.ViewGroup.MarginLayoutParams
@@ -191,7 +196,12 @@ class MainActivity : AppCompatActivity() {
             onOpenEqualizer = { openEqualizer() }
         }
         supportFragmentManager.beginTransaction()
-            .setCustomAnimations(android.R.anim.fade_in, android.R.anim.fade_out, android.R.anim.fade_in, android.R.anim.fade_out)
+            .setCustomAnimations(
+                R.anim.slide_up,
+                R.anim.xperia_timescape_exit,
+                R.anim.xperia_timescape_enter,
+                R.anim.slide_down,
+            )
             .replace(R.id.main_content_container, fragment, TAG_NOW_PLAYING)
             .addToBackStack(TAG_NOW_PLAYING)
             .commit()
@@ -230,6 +240,9 @@ class MainActivity : AppCompatActivity() {
                 if (current is NowPlayingFragment) ChromeMode.NOW_PLAYING else ChromeMode.MINI_PLAYER
             )
         }
+        binding.mainContentContainer.updatePadding(
+            top = if (current is NowPlayingFragment) 0 else lastTopInset
+        )
     }
 
     private fun observePlaybackState() {

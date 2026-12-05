@@ -17,6 +17,9 @@ import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.SeekBar
 import androidx.core.content.ContextCompat
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.updatePadding
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
@@ -30,7 +33,6 @@ import com.sonyericsson.music.databinding.FragmentNowPlayingBinding
 import com.sonyericsson.music.model.PlaybackState
 import com.sonyericsson.music.model.TrackSource
 import com.sonyericsson.music.playback.PlaybackController
-import com.sonyericsson.ui.XperiaAvatarArtworkHelper
 import kotlinx.coroutines.launch
 import java.util.Locale
 import kotlin.math.abs
@@ -67,6 +69,13 @@ class NowPlayingFragment : Fragment() {
             )
         }
 
+        val baseTopPad = (16 * resources.displayMetrics.density).toInt()
+        ViewCompat.setOnApplyWindowInsetsListener(binding.nowPlayingContentColumn) { v, insets ->
+            val topInset = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
+            v.updatePadding(top = topInset + baseTopPad)
+            insets
+        }
+
         binding.nowPlayingEqBtn.setOnClickListener { onOpenEqualizer?.invoke() }
         binding.nowPlayingQueueBtn.setOnClickListener {
             PlayQueueBottomSheet().show(childFragmentManager, "play_queue")
@@ -77,7 +86,7 @@ class NowPlayingFragment : Fragment() {
             updateFavoriteIcon(isFav)
         }
 
-        setupAlbumFlickGesture(controller)
+        setupAlbumFlickAndSwipeDown(controller)
 
         binding.nowPlayingSeekbar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
@@ -119,8 +128,15 @@ class NowPlayingFragment : Fragment() {
         }
     }
 
-    private fun setupAlbumFlickGesture(controller: PlaybackController) {
-        val detector = GestureDetector(requireContext(), object : GestureDetector.SimpleOnGestureListener() {
+    private fun setupAlbumFlickAndSwipeDown(controller: PlaybackController) {
+        val touchSlop = android.view.ViewConfiguration.get(requireContext()).scaledTouchSlop
+        val dismissThresholdPx = 110f * resources.displayMetrics.density
+        var downX = 0f
+        var downY = 0f
+        var isDraggingDown = false
+        var isDismissing = false
+
+        val flickDetector = GestureDetector(requireContext(), object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent): Boolean = true
 
             override fun onFling(
@@ -130,7 +146,8 @@ class NowPlayingFragment : Fragment() {
                 velocityY: Float,
             ): Boolean {
                 val dx = e2.x - (e1?.x ?: e2.x)
-                if (abs(dx) > 80f && abs(velocityX) > 220f) {
+                val dy = e2.y - (e1?.y ?: e2.y)
+                if (abs(dx) > abs(dy) && abs(dx) > 80f && abs(velocityX) > 220f) {
                     if (dx < 0) {
                         pendingDirection = 1
                         controller.next()
@@ -140,13 +157,73 @@ class NowPlayingFragment : Fragment() {
                     }
                     return true
                 }
+                if (dy > 110f && abs(dy) > abs(dx) && velocityY > 650f && !isDismissing) {
+                    isDismissing = true
+                    dismissWithSlideDown()
+                    return true
+                }
                 return false
             }
         })
-        binding.nowPlayingFlickContainer.setOnTouchListener { _, event ->
-            detector.onTouchEvent(event)
+
+        val touchHandler = View.OnTouchListener { view, event ->
+            if (isDismissing) return@OnTouchListener true
+            flickDetector.onTouchEvent(event)
+            when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    downX = event.rawX
+                    downY = event.rawY
+                    isDraggingDown = false
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = event.rawX - downX
+                    val dy = event.rawY - downY
+                    if (!isDraggingDown && dy > touchSlop && dy > abs(dx) * 1.2f) {
+                        isDraggingDown = true
+                        view.parent?.requestDisallowInterceptTouchEvent(true)
+                    }
+                    if (isDraggingDown) {
+                        val clampedY = dy.coerceAtLeast(0f)
+                        binding.nowPlayingRoot.translationY = clampedY
+                        binding.nowPlayingRoot.alpha = (1f - (clampedY / 1200f)).coerceIn(0.45f, 1f)
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (isDraggingDown) {
+                        val currentY = binding.nowPlayingRoot.translationY
+                        if (currentY > dismissThresholdPx) {
+                            isDismissing = true
+                            dismissWithSlideDown()
+                        } else {
+                            binding.nowPlayingRoot.animate()
+                                .translationY(0f)
+                                .alpha(1f)
+                                .setDuration(180L)
+                                .start()
+                        }
+                        isDraggingDown = false
+                    }
+                }
+            }
             true
         }
+
+        binding.nowPlayingRoot.setOnTouchListener(touchHandler)
+        binding.nowPlayingFlickContainer.setOnTouchListener(touchHandler)
+    }
+
+    private fun dismissWithSlideDown() {
+        val h = binding.nowPlayingRoot.height.takeIf { it > 0 }?.toFloat() ?: 1800f
+        binding.nowPlayingRoot.animate()
+            .translationY(h)
+            .alpha(0.3f)
+            .setDuration(200L)
+            .withEndAction {
+                if (isAdded && !parentFragmentManager.isStateSaved) {
+                    parentFragmentManager.popBackStack()
+                }
+            }
+            .start()
     }
 
     private fun updateFavoriteIcon(isFavorite: Boolean) {
@@ -257,7 +334,7 @@ class NowPlayingFragment : Fragment() {
 
     private fun generateSquareGawBitmap(label: String): Bitmap {
         val sizePx = (320 * resources.displayMetrics.density).toInt().coerceAtLeast(512)
-        return XperiaAvatarArtworkHelper.generateArtwork(label, sizePx)
+        return SquareGawArtworkHelper.generateSquareArtwork(label, sizePx)
     }
 
     private fun applyArtworkAndBlurredBackground(bitmap: Bitmap) {

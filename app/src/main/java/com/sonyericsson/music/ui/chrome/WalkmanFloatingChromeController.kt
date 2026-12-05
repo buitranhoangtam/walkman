@@ -67,6 +67,16 @@ class WalkmanFloatingChromeController(
         R.drawable.play_pause_00019,
     )
 
+    private val miniPlayPauseFrames = intArrayOf(
+        R.drawable.mini_play_pause_00001, R.drawable.mini_play_pause_00002, R.drawable.mini_play_pause_00003,
+        R.drawable.mini_play_pause_00004, R.drawable.mini_play_pause_00005, R.drawable.mini_play_pause_00006,
+        R.drawable.mini_play_pause_00007, R.drawable.mini_play_pause_00008, R.drawable.mini_play_pause_00009,
+        R.drawable.mini_play_pause_00010, R.drawable.mini_play_pause_00011, R.drawable.mini_play_pause_00012,
+        R.drawable.mini_play_pause_00013, R.drawable.mini_play_pause_00014, R.drawable.mini_play_pause_00015,
+        R.drawable.mini_play_pause_00016, R.drawable.mini_play_pause_00017, R.drawable.mini_play_pause_00018,
+        R.drawable.mini_play_pause_00019,
+    )
+
     init {
         setupGlassChrome()
         setupListeners()
@@ -220,7 +230,6 @@ class WalkmanFloatingChromeController(
             binding.miniPlayerSubtitle.setText(R.string.tap_to_play)
             binding.miniPlayerArt.setImageResource(R.drawable.miniplayer_default_album_art)
             binding.miniPlayerProgress.progress = 0f
-            binding.miniPlayerPlayPause.setImageResource(R.drawable.ic_play)
             return
         }
 
@@ -228,9 +237,6 @@ class WalkmanFloatingChromeController(
         val sourceLabel = if (track.source == TrackSource.GOOGLE_DRIVE) "Google Drive" else track.album
         binding.miniPlayerSubtitle.text = "${track.artist} • $sourceLabel"
         binding.miniPlayerProgress.progress = state.progressFraction
-        binding.miniPlayerPlayPause.setImageResource(
-            if (state.isPlaying) R.drawable.ic_pause else R.drawable.ic_play
-        )
         binding.miniPlayerArt.load(track.artworkUri) {
             placeholder(R.drawable.miniplayer_default_album_art)
             error(R.drawable.miniplayer_default_album_art)
@@ -245,6 +251,9 @@ class WalkmanFloatingChromeController(
             binding.pillPlayerPlayPause.setImageResource(
                 if (isPlaying) playPauseFrames.last() else playPauseFrames.first()
             )
+            binding.miniPlayerPlayPause.setImageResource(
+                if (isPlaying) miniPlayPauseFrames.last() else miniPlayPauseFrames.first()
+            )
             return
         }
         if (prev == isPlaying) return
@@ -255,7 +264,9 @@ class WalkmanFloatingChromeController(
         val runnable = object : Runnable {
             override fun run() {
                 if (!iterator.hasNext()) return
-                binding.pillPlayerPlayPause.setImageResource(playPauseFrames[iterator.next()])
+                val i = iterator.next()
+                binding.pillPlayerPlayPause.setImageResource(playPauseFrames[i])
+                binding.miniPlayerPlayPause.setImageResource(miniPlayPauseFrames[i])
                 if (iterator.hasNext()) {
                     animHandler.postDelayed(this, 12L)
                 }

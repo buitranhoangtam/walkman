@@ -20,6 +20,7 @@
         android:background="#660C0E12" />
 
     <LinearLayout
+        android:id="@+id/now_playing_content_column"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:gravity="center_horizontal"
@@ -76,13 +77,15 @@
                 android:tint="@android:color/white" />
         </LinearLayout>
 
-        <!-- Ảnh bìa vuông lớn ở giữa (vuốt ngang Flick chuyển bài) -->
+        <!-- Ảnh bìa vuông lớn ở giữa giống tỉ lệ ảnh 3 (vuốt ngang Flick chuyển bài) -->
         <FrameLayout
             android:id="@+id/now_playing_flick_container"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_marginTop="16dp"
-            android:layout_marginBottom="24dp"
+            android:layout_marginStart="10dp"
+            android:layout_marginTop="12dp"
+            android:layout_marginEnd="10dp"
+            android:layout_marginBottom="20dp"
             android:layout_weight="1"
             android:clipChildren="false"
             android:clipToPadding="false">
