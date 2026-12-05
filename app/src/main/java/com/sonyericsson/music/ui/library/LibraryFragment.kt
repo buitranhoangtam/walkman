@@ -65,13 +65,14 @@ class LibraryFragment : Fragment() {
     fun reloadLibrary() {
         viewLifecycleOwner.lifecycleScope.launch {
             allTracks = repository.loadTracks()
-            val app = requireActivity().application as WalkmanApp
-            cloudTracks = if (app.preferences.showCloudInLibrary) {
-                cloudRepository.loadCloudTracks()
-            } else {
-                emptyList()
-            }
             renderList()
+            val app = requireActivity().application as WalkmanApp
+            if (app.preferences.showCloudInLibrary) {
+                cloudTracks = cloudRepository.loadCloudTracks()
+                renderList()
+            } else {
+                cloudTracks = emptyList()
+            }
         }
     }
 
