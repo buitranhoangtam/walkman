@@ -35,6 +35,7 @@ data class NearbyState(
     val localIp: String? = null,
     val receiverPort: Int = 0,
     val pinCode: String = "",
+    val pinSecondsRemaining: Int = 60,
     val isDiscovering: Boolean = false,
     val discoveredDevices: List<NearbyDevice> = emptyList(),
     val isPaired: Boolean = false,

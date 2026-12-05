@@ -43,7 +43,8 @@ class NearbyPlayingActivity : AppCompatActivity() {
 
         ViewCompat.setOnApplyWindowInsetsListener(binding.nearbyRoot) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
-            v.updatePadding(top = bars.top, bottom = bars.bottom)
+            v.updatePadding(bottom = bars.bottom)
+            binding.nearbyTopBar.updatePadding(top = bars.top + (6 * resources.displayMetrics.density).toInt())
             insets
         }
 
@@ -92,6 +93,8 @@ class NearbyPlayingActivity : AppCompatActivity() {
                 binding.nearbySpeakerPanel.visibility = View.VISIBLE
                 binding.nearbyControllerPanel.visibility = View.GONE
                 binding.nearbySpeakerPin.text = state.pinCode
+                binding.nearbySpeakerPinTimer.visibility = if (state.isPaired) View.GONE else View.VISIBLE
+                binding.nearbySpeakerPinTimer.text = "Refreshes in ${state.pinSecondsRemaining}s"
                 binding.nearbySpeakerEndpoint.text = if (state.localIp != null) {
                     "Wi-Fi IP: ${state.localIp}:${state.receiverPort}"
                 } else {

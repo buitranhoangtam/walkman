@@ -14,11 +14,14 @@ import com.sonyericsson.music.model.TrackSource
 import com.sonyericsson.music.playback.PlaybackController
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -47,6 +50,7 @@ class NearbyPlayingManager(
 
     private var registrationListener: NsdManager.RegistrationListener? = null
     private var discoveryListener: NsdManager.DiscoveryListener? = null
+    private var pinTimerJob: Job? = null
 
     private var pairedPeer: NearbyDevice? = null
     private var pairedToken: String? = null
@@ -66,6 +70,7 @@ class NearbyPlayingManager(
         val server = NearbyReceiverHttpServer(
             expectedPinProvider = { _state.value.pinCode },
             onPaired = { peerName, _ ->
+                pinTimerJob?.cancel()
                 _state.update {
                     it.copy(
                         isPaired = true,
@@ -89,6 +94,7 @@ class NearbyPlayingManager(
                         statusText = "Controller disconnected. Ready with PIN ${_state.value.pinCode}",
                     )
                 }
+                startPinRotationTimer()
             },
         )
         val port = server.start()
@@ -100,8 +106,28 @@ class NearbyPlayingManager(
             localIp = ip,
             receiverPort = port,
             pinCode = pin,
+            pinSecondsRemaining = 60,
             statusText = "Waiting for controller on Wi-Fi…",
         )
+        startPinRotationTimer()
+    }
+
+    private fun startPinRotationTimer() {
+        pinTimerJob?.cancel()
+        pinTimerJob = scope.launch {
+            while (isActive) {
+                val cur = _state.value
+                if (cur.role != NearbyRole.SPEAKER || cur.isPaired) break
+                delay(1000L)
+                val nextSec = cur.pinSecondsRemaining - 1
+                if (nextSec <= 0) {
+                    val newPin = String.format("%06d", Random.nextInt(0, 1_000_000))
+                    _state.update { it.copy(pinCode = newPin, pinSecondsRemaining = 60) }
+                } else {
+                    _state.update { it.copy(pinSecondsRemaining = nextSec) }
+                }
+            }
+        }
     }
 
     fun startAsController() {
@@ -383,6 +409,8 @@ class NearbyPlayingManager(
     }
 
     fun stopAll() {
+        pinTimerJob?.cancel()
+        pinTimerJob = null
         val peer = pairedPeer
         val token = pairedToken
         if (peer != null && token != null) {
