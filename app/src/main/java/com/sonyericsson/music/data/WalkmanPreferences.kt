@@ -55,6 +55,10 @@ class WalkmanPreferences(context: Context) {
         get() = prefs.getBoolean(KEY_SHOW_CLOUD, true)
         set(value) = prefs.edit().putBoolean(KEY_SHOW_CLOUD, value).apply()
 
+    var visualizerMode: Int
+        get() = prefs.getInt(KEY_VISUALIZER_MODE, 0)
+        set(value) = prefs.edit().putInt(KEY_VISUALIZER_MODE, value).apply()
+
     var playlists: List<Playlist>
         get() {
             val raw = prefs.getString(KEY_PLAYLISTS_JSON, null) ?: return defaultPlaylists()
@@ -161,6 +165,7 @@ class WalkmanPreferences(context: Context) {
             artist = ov.artist.ifBlank { track.artist },
             album = ov.album.ifBlank { track.album },
             artworkUri = artUri,
+            originalTitle = track.originalTitle.ifBlank { track.title },
         )
     }
 
@@ -215,5 +220,6 @@ class WalkmanPreferences(context: Context) {
         const val KEY_FAVORITES = "pref_key_favorites"
         const val KEY_RECENTLY_PLAYED = "pref_key_recently_played"
         const val KEY_TRACK_OVERRIDES_JSON = "pref_key_track_overrides_json"
+        const val KEY_VISUALIZER_MODE = "pref_key_visualizer_mode"
     }
 }

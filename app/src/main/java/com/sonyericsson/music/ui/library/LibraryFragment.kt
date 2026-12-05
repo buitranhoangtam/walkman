@@ -82,6 +82,21 @@ class LibraryFragment : Fragment() {
         reloadLibrary()
     }
 
+    override fun onResume() {
+        super.onResume()
+        refreshOverridesInMemory()
+    }
+
+    private fun refreshOverridesInMemory() {
+        val prefs = (requireActivity().application as WalkmanApp).preferences
+        val overrides = prefs.trackOverrides
+        if (overrides.isEmpty()) return
+        allTracks = allTracks.map { prefs.applyTrackOverride(it, overrides) }
+        cloudTracks = cloudTracks.map { prefs.applyTrackOverride(it, overrides) }
+        drillTracks = drillTracks?.map { prefs.applyTrackOverride(it, overrides) }
+        renderList()
+    }
+
     fun reloadLibrary() {
         viewLifecycleOwner.lifecycleScope.launch {
             allTracks = repository.loadTracks()
@@ -390,7 +405,9 @@ class LibraryFragment : Fragment() {
     }
 
     private fun matchesTokens(track: Track, queryTokens: List<String>): Boolean {
-        val haystack = normalizeForSearch("${track.title} ${track.artist} ${track.album}")
+        val haystack = normalizeForSearch(
+            "${track.title} ${track.artist} ${track.album} ${track.originalTitle}"
+        )
         return queryTokens.all { token -> haystack.contains(token) }
     }
 

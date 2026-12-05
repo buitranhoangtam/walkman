@@ -58,6 +58,29 @@ class NowPlayingFragment : Fragment() {
     private lateinit var artworkAdapter: ArtworkPagerAdapter
     private var pendingTrackIdTarget: Track? = null
 
+    private val micPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val target = pendingTrackIdTarget
+        pendingTrackIdTarget = null
+        if (granted && target != null && isAdded) {
+            WalkmanExtensionsUi.identifyInlineWithTrackId(
+                context = requireContext(),
+                track = target,
+                onRequestMicPermission = {},
+            )
+        } else if (!granted && isAdded) {
+            Toast.makeText(
+                requireContext(),
+                "Microphone permission is required for TrackID™",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+    private var activeVisualizerView: android.opengl.GLSurfaceView? = null
+    private var activeVisualizerMode: Int = 0
+    private var latestPaletteColors: IntArray = intArrayOf()
+
     private val trackIdLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -70,7 +93,7 @@ class NowPlayingFragment : Fragment() {
             val album = data.getStringExtra("album").orEmpty()
             val artworkUrl = data.getStringExtra("artworkUrl")
             if (title.isNotBlank()) {
-                WalkmanExtensionsUi.applyExternalTrackIdResult(
+                WalkmanExtensionsUi.showTrackIdConfirmationOverlay(
                     context = requireContext(),
                     track = target,
                     title = title,
@@ -117,8 +140,25 @@ class NowPlayingFragment : Fragment() {
         }
 
         runEnterTransitionFromMiniPlayer()
+        applyVisualizerMode(app.preferences.visualizerMode, animate = false)
 
-        binding.nowPlayingVisualizerBtn.setOnClickListener { onOpenVisualizer?.invoke() }
+        binding.nowPlayingVisualizerBtn.setOnClickListener {
+            WalkmanExtensionsUi.showVisualizerSelector(
+                context = requireContext(),
+                currentMode = app.preferences.visualizerMode,
+                onSelectMode = { mode ->
+                    app.preferences.visualizerMode = mode
+                    applyVisualizerMode(mode, animate = true)
+                },
+            )
+        }
+        binding.nowPlayingRoot.setOnTouchListener { _, event ->
+            val vis = activeVisualizerView
+            if (vis != null && activeVisualizerMode != 0) {
+                vis.dispatchTouchEvent(event)
+            }
+            false
+        }
         binding.nowPlayingEqBtn.setOnClickListener { onOpenEqualizer?.invoke() }
         binding.nowPlayingInfiniteBtn.setOnClickListener {
             val currentTrack = controller.state.value.currentTrack ?: return@setOnClickListener
@@ -129,20 +169,14 @@ class NowPlayingFragment : Fragment() {
                     if (!controller.state.value.isPlaying) {
                         controller.togglePlayPauseLocalOnly()
                     }
-                    pendingTrackIdTarget = currentTrack
-                    val intent = Intent("com.sonyericsson.trackid.ACTION_IDENTIFY_FOR_WALKMAN").apply {
-                        setPackage("com.sonyericsson.trackid")
-                    }
-                    try {
-                        trackIdLauncher.launch(intent)
-                    } catch (_: ActivityNotFoundException) {
-                        pendingTrackIdTarget = null
-                        Toast.makeText(
-                            requireContext(),
-                            "TrackID™ app is not installed or needs update",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
+                    WalkmanExtensionsUi.identifyInlineWithTrackId(
+                        context = requireContext(),
+                        track = currentTrack,
+                        onRequestMicPermission = {
+                            pendingTrackIdTarget = currentTrack
+                            micPermissionLauncher.launch(android.Manifest.permission.RECORD_AUDIO)
+                        },
+                    )
                 },
             )
         }
@@ -244,7 +278,12 @@ class NowPlayingFragment : Fragment() {
             binding.nowPlayingFlickContainer.translationX = originX - targetCenterX
             binding.nowPlayingFlickContainer.translationY = originY - targetCenterY
 
-            binding.nowPlayingBlurBg.animate().alpha(1f).setDuration(260L).start()
+            val targetBlurAlpha = if (activeVisualizerMode == 0) 1f else 0f
+            binding.nowPlayingBlurBg.animate().alpha(targetBlurAlpha).setDuration(260L).start()
+            if (activeVisualizerMode != 0) {
+                binding.nowPlayingVisualizerHost.alpha = 0f
+                binding.nowPlayingVisualizerHost.animate().alpha(1f).setDuration(260L).start()
+            }
             binding.nowPlayingScrim.animate().alpha(1f).setDuration(260L).start()
             binding.nowPlayingFlickContainer.animate()
                 .scaleX(1f)
@@ -300,7 +339,11 @@ class NowPlayingFragment : Fragment() {
             }
 
             val bgAlpha = (1f - progress * 0.9f).coerceIn(0.05f, 1f)
-            binding.nowPlayingBlurBg.alpha = bgAlpha
+            if (activeVisualizerMode == 0) {
+                binding.nowPlayingBlurBg.alpha = bgAlpha
+            } else {
+                binding.nowPlayingVisualizerHost.alpha = bgAlpha
+            }
             binding.nowPlayingScrim.alpha = bgAlpha
             binding.nowPlayingTitle.alpha = bgAlpha
             binding.nowPlayingArtist.alpha = bgAlpha
@@ -318,7 +361,11 @@ class NowPlayingFragment : Fragment() {
                 binding.nowPlayingFlickContainer.animate()
                     .scaleX(1f).scaleY(1f).translationX(0f).translationY(0f)
                     .setDuration(180L).start()
-                binding.nowPlayingBlurBg.animate().alpha(1f).setDuration(180L).start()
+                if (activeVisualizerMode == 0) {
+                    binding.nowPlayingBlurBg.animate().alpha(1f).setDuration(180L).start()
+                } else {
+                    binding.nowPlayingVisualizerHost.animate().alpha(1f).setDuration(180L).start()
+                }
                 binding.nowPlayingScrim.animate().alpha(1f).setDuration(180L).start()
                 binding.nowPlayingTitle.animate().alpha(1f).setDuration(180L).start()
                 binding.nowPlayingArtist.animate().alpha(1f).setDuration(180L).start()
@@ -401,6 +448,7 @@ class NowPlayingFragment : Fragment() {
         binding.nowPlayingFlickContainer.clipToOutline = true
 
         binding.nowPlayingBlurBg.animate().alpha(0f).setDuration(200L).start()
+        binding.nowPlayingVisualizerHost.animate().alpha(0f).setDuration(200L).start()
         binding.nowPlayingScrim.animate().alpha(0f).setDuration(200L).start()
         binding.nowPlayingTitle.animate().alpha(0f).setDuration(140L).start()
         binding.nowPlayingArtist.animate().alpha(0f).setDuration(140L).start()
@@ -562,6 +610,15 @@ class NowPlayingFragment : Fragment() {
                 ?: palette?.getMutedColor(base)
                 ?: base
             onArtworkPaletteColor?.invoke(dominant)
+            val paletteList = listOfNotNull(
+                palette?.vibrantSwatch?.rgb,
+                palette?.lightVibrantSwatch?.rgb,
+                palette?.darkVibrantSwatch?.rgb,
+                palette?.mutedSwatch?.rgb,
+                dominant,
+            ).distinct().toIntArray()
+            latestPaletteColors = paletteList
+            pushPaletteToActiveVisualizer(paletteList)
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) {
                 binding.nowPlayingRoot.background = GradientDrawable(
                     GradientDrawable.Orientation.TOP_BOTTOM,
@@ -569,6 +626,96 @@ class NowPlayingFragment : Fragment() {
                 )
             }
         }
+    }
+
+    private fun pushPaletteToActiveVisualizer(colors: IntArray) {
+        if (colors.isEmpty()) return
+        when (val vis = activeVisualizerView) {
+            is GraffitiVisualizerView -> vis.setPaletteColors(colors)
+            is FluidVisualizerView -> vis.setPaletteColors(colors)
+        }
+    }
+
+    private fun applyVisualizerMode(mode: Int, animate: Boolean) {
+        if (_binding == null) return
+        val prevMode = activeVisualizerMode
+        activeVisualizerMode = mode
+
+        if (mode == 0) {
+            val oldVis = activeVisualizerView
+            activeVisualizerView = null
+            if (animate) {
+                binding.nowPlayingBlurBg.animate().alpha(1f).setDuration(350L).start()
+                binding.nowPlayingVisualizerHost.animate()
+                    .alpha(0f)
+                    .setDuration(350L)
+                    .withEndAction {
+                        oldVis?.onPause()
+                        if (_binding != null && activeVisualizerMode == 0) {
+                            binding.nowPlayingVisualizerHost.removeAllViews()
+                            binding.nowPlayingVisualizerHost.visibility = View.GONE
+                        }
+                    }
+                    .start()
+            } else {
+                oldVis?.onPause()
+                binding.nowPlayingVisualizerHost.removeAllViews()
+                binding.nowPlayingVisualizerHost.alpha = 0f
+                binding.nowPlayingVisualizerHost.visibility = View.GONE
+                binding.nowPlayingBlurBg.alpha = 1f
+            }
+            return
+        }
+
+        if (prevMode != mode || activeVisualizerView == null) {
+            activeVisualizerView?.onPause()
+            binding.nowPlayingVisualizerHost.removeAllViews()
+            val ctx = requireContext()
+            val newVis: android.opengl.GLSurfaceView = if (mode == 2) {
+                FluidVisualizerView(ctx).also {
+                    if (latestPaletteColors.isNotEmpty()) it.setPaletteColors(latestPaletteColors)
+                }
+            } else {
+                GraffitiVisualizerView(ctx).also {
+                    if (latestPaletteColors.isNotEmpty()) it.setPaletteColors(latestPaletteColors)
+                }
+            }
+            binding.nowPlayingVisualizerHost.addView(
+                newVis,
+                ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                ),
+            )
+            activeVisualizerView = newVis
+            newVis.onResume()
+        }
+
+        binding.nowPlayingVisualizerHost.visibility = View.VISIBLE
+        if (animate) {
+            binding.nowPlayingVisualizerHost.animate().alpha(1f).setDuration(350L).start()
+            binding.nowPlayingBlurBg.animate().alpha(0f).setDuration(350L).start()
+        } else {
+            binding.nowPlayingVisualizerHost.alpha = 1f
+            binding.nowPlayingBlurBg.alpha = 0f
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        activeVisualizerView?.onResume()
+    }
+
+    override fun onPause() {
+        activeVisualizerView?.onPause()
+        super.onPause()
+    }
+
+    override fun onDestroyView() {
+        activeVisualizerView?.onPause()
+        activeVisualizerView = null
+        super.onDestroyView()
+        _binding = null
     }
 
     private fun formatMs(ms: Long): String {
@@ -609,11 +756,6 @@ class NowPlayingFragment : Fragment() {
                 }
             }
         }
-    }
-
-    override fun onDestroyView() {
-        super.onDestroyView()
-        _binding = null
     }
 }
 

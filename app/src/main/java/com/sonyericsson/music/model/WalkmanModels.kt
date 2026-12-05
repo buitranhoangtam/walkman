@@ -23,6 +23,7 @@ data class Track(
     val dateAddedSec: Long = 0L,
     val source: TrackSource = TrackSource.LOCAL,
     val driveFileId: String? = null,
+    val originalTitle: String = "",
 )
 
 data class Album(

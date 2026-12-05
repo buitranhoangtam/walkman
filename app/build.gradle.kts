@@ -14,8 +14,8 @@ android {
         applicationId = "com.sonyericsson.walkman"
         minSdk = 26
         targetSdk = 36
-        versionCode = 17435658
-        versionName = "9.4.A.0.27"
+        versionCode = 17435662
+        versionName = "9.4.A.0.31"
     }
 
     signingConfigs {

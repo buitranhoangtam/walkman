@@ -83,6 +83,7 @@ class MediaStoreRepository(private val context: Context) {
                         trackNumber = cursor.getInt(trackCol),
                         dateAddedSec = cursor.getLong(addedCol),
                         source = TrackSource.LOCAL,
+                        originalTitle = title,
                     )
                     tracks.add(walkmanPrefs.applyTrackOverride(rawTrack, overrides))
                 }

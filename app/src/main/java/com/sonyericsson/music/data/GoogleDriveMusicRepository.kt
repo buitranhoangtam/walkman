@@ -7,9 +7,12 @@ import com.sonyericsson.music.model.TrackSource
 import com.sonyericsson.sync.SonyAuthManager
 import com.sonyericsson.sync.SonyDriveApiClient
 import kotlinx.coroutines.suspendCancellableCoroutine
+import java.util.zip.CRC32
 import kotlin.coroutines.resume
 
 class GoogleDriveMusicRepository(private val context: Context) {
+
+    private val walkmanPrefs = WalkmanPreferences(context)
 
     suspend fun loadCloudTracks(): List<Track> = suspendCancellableCoroutine { cont ->
         val auth = SonyAuthManager.getInstance(context)
@@ -21,11 +24,12 @@ class GoogleDriveMusicRepository(private val context: Context) {
             context,
             object : SonyDriveApiClient.DriveCallback<List<SonyDriveApiClient.DriveAudioFile>> {
                 override fun onSuccess(result: List<SonyDriveApiClient.DriveAudioFile>?) {
-                    val tracks = result.orEmpty().mapIndexed { idx, file ->
+                    val overrides = walkmanPrefs.trackOverrides
+                    val tracks = result.orEmpty().map { file ->
                         val displayName = file.name.substringBeforeLast('.')
                             .ifBlank { file.name }
-                        Track(
-                            id = -10000L - idx,
+                        val rawTrack = Track(
+                            id = stableDriveTrackId(file.id),
                             title = displayName,
                             artist = "Google Drive",
                             album = "Cloud Library",
@@ -37,7 +41,9 @@ class GoogleDriveMusicRepository(private val context: Context) {
                             folderName = "Google Drive",
                             source = TrackSource.GOOGLE_DRIVE,
                             driveFileId = file.id,
+                            originalTitle = displayName,
                         )
+                        walkmanPrefs.applyTrackOverride(rawTrack, overrides)
                     }
                     if (cont.isActive) cont.resume(tracks)
                 }
@@ -47,5 +53,10 @@ class GoogleDriveMusicRepository(private val context: Context) {
                 }
             }
         )
+    }
+
+    private fun stableDriveTrackId(fileId: String): Long {
+        val crc = CRC32().apply { update(fileId.toByteArray(Charsets.UTF_8)) }.value
+        return -100_000L - crc
     }
 }
