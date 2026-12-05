@@ -7,6 +7,7 @@ import androidx.appcompat.app.AlertDialog
 import com.sonyericsson.music.WalkmanApp
 import com.sonyericsson.music.model.Track
 import com.sonyericsson.music.model.TrackSource
+import com.sonyericsson.music.ui.player.WalkmanExtensionsUi
 import java.util.Locale
 
 object TrackActionsHelper {
@@ -25,6 +26,8 @@ object TrackActionsHelper {
             "Add to queue",
             "Add to playlist",
             if (isFav) "Remove from Favorites" else "Add to Favorites",
+            "Download music info",
+            "More (Lyrics · Wiki · YouTube)",
             "Track info",
         )
 
@@ -50,7 +53,9 @@ object TrackActionsHelper {
                         ).show()
                         onLibraryMutated()
                     }
-                    4 -> showTrackInfoDialog(context, track)
+                    4 -> WalkmanExtensionsUi.showDownloadMusicInfoDialog(context, track, onLibraryMutated)
+                    5 -> WalkmanExtensionsUi.showExtensionsMenu(context, track, onLibraryMutated)
+                    6 -> showTrackInfoDialog(context, track)
                 }
             }
             .show()

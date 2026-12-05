@@ -38,6 +38,14 @@ class PlaybackController(private val context: Context) {
     private var activeSegmentStartMs: Long = 0L
     private var accumulatedListenMs: Long = 0L
 
+    interface NearbyDelegate {
+        fun isCasting(): Boolean
+        fun onCastPlayQueue(tracks: List<Track>, startIndex: Int)
+        fun onCastControl(action: String, positionMs: Long = 0L)
+    }
+
+    var nearbyDelegate: NearbyDelegate? = null
+
     private val _state = MutableStateFlow(PlaybackState())
     val state: StateFlow<PlaybackState> = _state.asStateFlow()
 
@@ -102,6 +110,29 @@ class PlaybackController(private val context: Context) {
     }
 
     fun playQueue(tracks: List<Track>, startIndex: Int) {
+        if (tracks.isEmpty()) return
+        val safeIndex = startIndex.coerceIn(0, tracks.lastIndex)
+        if (nearbyDelegate?.isCasting() == true) {
+            controller?.pause()
+            activeQueue = tracks
+            val current = tracks[safeIndex]
+            _state.update {
+                it.copy(
+                    currentTrack = current,
+                    queue = tracks,
+                    currentIndex = safeIndex,
+                    isPlaying = true,
+                    positionMs = 0L,
+                    durationMs = current.durationMs,
+                )
+            }
+            nearbyDelegate?.onCastPlayQueue(tracks, safeIndex)
+            return
+        }
+        playQueueLocalOnly(tracks, safeIndex)
+    }
+
+    fun playQueueLocalOnly(tracks: List<Track>, startIndex: Int) {
         if (tracks.isEmpty()) return
         val safeIndex = startIndex.coerceIn(0, tracks.lastIndex)
         activeQueue = tracks
@@ -174,15 +205,40 @@ class PlaybackController(private val context: Context) {
     }
 
     fun togglePlayPause() {
+        if (nearbyDelegate?.isCasting() == true) {
+            nearbyDelegate?.onCastControl("toggle")
+            _state.update { it.copy(isPlaying = !it.isPlaying) }
+            return
+        }
+        togglePlayPauseLocalOnly()
+    }
+
+    fun togglePlayPauseLocalOnly() {
         val player = controller ?: return
         if (player.isPlaying) player.pause() else player.play()
     }
 
+    fun playLocalOnly() {
+        controller?.play()
+    }
+
+    fun pauseLocalOnly() {
+        controller?.pause()
+    }
+
     fun next() {
+        if (nearbyDelegate?.isCasting() == true) {
+            nearbyDelegate?.onCastControl("next")
+            return
+        }
         controller?.seekToNextMediaItem()
     }
 
     fun previous() {
+        if (nearbyDelegate?.isCasting() == true) {
+            nearbyDelegate?.onCastControl("prev")
+            return
+        }
         val player = controller ?: return
         if (player.currentPosition > 3000L) {
             player.seekTo(0L)
@@ -192,8 +248,19 @@ class PlaybackController(private val context: Context) {
     }
 
     fun seekTo(positionMs: Long) {
-        controller?.seekTo(positionMs.coerceAtLeast(0L))
-        _state.update { it.copy(positionMs = positionMs.coerceAtLeast(0L)) }
+        val clamped = positionMs.coerceAtLeast(0L)
+        if (nearbyDelegate?.isCasting() == true) {
+            nearbyDelegate?.onCastControl("seek", clamped)
+            _state.update { it.copy(positionMs = clamped) }
+            return
+        }
+        seekToLocalOnly(clamped)
+    }
+
+    fun seekToLocalOnly(positionMs: Long) {
+        val clamped = positionMs.coerceAtLeast(0L)
+        controller?.seekTo(clamped)
+        _state.update { it.copy(positionMs = clamped) }
     }
 
     fun toggleShuffle() {
@@ -207,6 +274,19 @@ class PlaybackController(private val context: Context) {
             Player.REPEAT_MODE_OFF -> Player.REPEAT_MODE_ALL
             Player.REPEAT_MODE_ALL -> Player.REPEAT_MODE_ONE
             else -> Player.REPEAT_MODE_OFF
+        }
+    }
+
+    fun updateTrackMetadata(updated: Track) {
+        activeQueue = activeQueue.map { if (it.id == updated.id) updated else it }
+        if (trackedTrack?.id == updated.id) {
+            trackedTrack = updated
+        }
+        _state.update { current ->
+            current.copy(
+                currentTrack = if (current.currentTrack?.id == updated.id) updated else current.currentTrack,
+                queue = activeQueue,
+            )
         }
     }
 

@@ -87,6 +87,18 @@ data class PlaybackState(
 }
 
 @Serializable
+data class TrackMetadataOverride(
+    val trackId: Long,
+    val title: String,
+    val artist: String,
+    val album: String,
+    val year: String? = null,
+    val genre: String? = null,
+    val artworkFilePath: String? = null,
+    val updatedAt: Long = System.currentTimeMillis(),
+)
+
+@Serializable
 data class WalkmanSyncPayload(
     val version: Int = 1,
     val updatedAt: Long = System.currentTimeMillis(),

@@ -46,7 +46,8 @@ class NowPlayingFragment : Fragment() {
 
     private var isSeeking = false
     private var lastTrackId: Long? = null
-    private var lastQueueIds: List<Long> = emptyList()
+    private var lastArtworkKey: String? = null
+    private var lastQueueSignature: List<String> = emptyList()
     private var isUserDraggingPager = false
     private var isProgrammaticPageChange = false
     private lateinit var artworkAdapter: ArtworkPagerAdapter
@@ -89,6 +90,10 @@ class NowPlayingFragment : Fragment() {
 
         binding.nowPlayingVisualizerBtn.setOnClickListener { onOpenVisualizer?.invoke() }
         binding.nowPlayingEqBtn.setOnClickListener { onOpenEqualizer?.invoke() }
+        binding.nowPlayingInfiniteBtn.setOnClickListener {
+            val currentTrack = controller.state.value.currentTrack ?: return@setOnClickListener
+            WalkmanExtensionsUi.showExtensionsMenu(requireContext(), currentTrack)
+        }
         binding.nowPlayingQueueBtn.setOnClickListener {
             PlayQueueBottomSheet().show(childFragmentManager, "play_queue")
         }
@@ -424,9 +429,9 @@ class NowPlayingFragment : Fragment() {
             binding.nowPlayingTimerBadge.visibility = View.INVISIBLE
         }
 
-        val queueIds = state.queue.map { it.id }
-        if (queueIds != lastQueueIds) {
-            lastQueueIds = queueIds
+        val queueSig = state.queue.map { "${it.id}|${it.artworkUri}|${it.title}|${it.artist}" }
+        if (queueSig != lastQueueSignature) {
+            lastQueueSignature = queueSig
             artworkAdapter.submitList(state.queue)
         }
 
@@ -440,11 +445,14 @@ class NowPlayingFragment : Fragment() {
             binding.nowPlayingArtworkPager.post { isProgrammaticPageChange = false }
         }
 
-        if (lastTrackId != track.id) {
+        val artworkKey = "${track.id}|${track.artworkUri}"
+        if (lastTrackId != track.id || lastArtworkKey != artworkKey) {
             val isFirstLoad = lastTrackId == null
+            val isTrackChanged = lastTrackId != track.id
             lastTrackId = track.id
+            lastArtworkKey = artworkKey
 
-            if (!isFirstLoad) {
+            if (!isFirstLoad && isTrackChanged) {
                 listOf(binding.nowPlayingTitle, binding.nowPlayingArtist, binding.nowPlayingAlbum).forEach { tv ->
                     tv.alpha = 0.25f
                     tv.animate().alpha(1f).setDuration(260L).start()

@@ -11,14 +11,18 @@
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
 
     <application
         android:name=".WalkmanApp"
         android:allowBackup="true"
-        android:icon="@drawable/ic_walkman_launcher"
+        android:icon="@mipmap/ic_launcher"
+        android:roundIcon="@mipmap/ic_launcher_round"
         android:label="@string/app_name"
         android:supportsRtl="true"
-        android:theme="@style/Theme.Walkman">
+        android:theme="@style/Theme.Walkman"
+        android:usesCleartextTraffic="true">
 
         <activity
             android:name=".ui.MainActivity"
@@ -45,6 +49,11 @@
             android:name=".ui.TimescapeActivity"
             android:exported="false"
             android:label="@string/section_timescape" />
+
+        <activity
+            android:name=".ui.NearbyPlayingActivity"
+            android:exported="false"
+            android:label="@string/section_nearby" />
 
         <activity
             android:name="com.sonyericsson.sync.SonySyncActivity"

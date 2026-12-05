@@ -1,0 +1,546 @@
+package com.sonyericsson.music.nearby
+
+import android.content.ContentValues
+import android.content.Context
+import android.net.Uri
+import android.net.nsd.NsdManager
+import android.net.nsd.NsdServiceInfo
+import android.net.wifi.WifiManager
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+import com.sonyericsson.music.model.Track
+import com.sonyericsson.music.model.TrackSource
+import com.sonyericsson.music.playback.PlaybackController
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.Inet4Address
+import java.net.NetworkInterface
+import java.net.URL
+import java.nio.charset.StandardCharsets
+import kotlin.random.Random
+
+class NearbyPlayingManager(
+    private val context: Context,
+    private val playbackController: PlaybackController,
+) {
+    private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+    private val nsdManager: NsdManager? =
+        context.getSystemService(Context.NSD_SERVICE) as? NsdManager
+    private val wifiManager: WifiManager? =
+        context.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager
+
+    private var multicastLock: WifiManager.MulticastLock? = null
+    private var mediaHostServer: NearbyMediaHostServer? = null
+    private var receiverServer: NearbyReceiverHttpServer? = null
+
+    private var registrationListener: NsdManager.RegistrationListener? = null
+    private var discoveryListener: NsdManager.DiscoveryListener? = null
+
+    private var pairedPeer: NearbyDevice? = null
+    private var pairedToken: String? = null
+
+    private val _state = MutableStateFlow(NearbyState())
+    val state: StateFlow<NearbyState> = _state.asStateFlow()
+
+    val isControllerCasting: Boolean
+        get() = _state.value.role == NearbyRole.CONTROLLER && _state.value.isPaired && pairedPeer != null
+
+    fun startAsSpeaker() {
+        stopAll()
+        acquireMulticastLock()
+        val pin = String.format("%06d", Random.nextInt(0, 1_000_000))
+        val ip = getLocalIpv4Address()
+
+        val server = NearbyReceiverHttpServer(
+            expectedPinProvider = { _state.value.pinCode },
+            onPaired = { peerName, _ ->
+                _state.update {
+                    it.copy(
+                        isPaired = true,
+                        peerName = peerName,
+                        statusText = "Connected to $peerName. Waiting for music…",
+                    )
+                }
+            },
+            onPlayCommand = { payload ->
+                scope.launch { handleIncomingPlay(payload) }
+            },
+            onControlCommand = { action, pos ->
+                scope.launch { handleIncomingControl(action, pos) }
+            },
+            onDisconnectCommand = {
+                _state.update {
+                    it.copy(
+                        isPaired = false,
+                        peerName = null,
+                        activeRemoteTrack = null,
+                        statusText = "Controller disconnected. Ready with PIN ${_state.value.pinCode}",
+                    )
+                }
+            },
+        )
+        val port = server.start()
+        receiverServer = server
+        registerNsdService(port)
+
+        _state.value = NearbyState(
+            role = NearbyRole.SPEAKER,
+            localIp = ip,
+            receiverPort = port,
+            pinCode = pin,
+            statusText = "Waiting for controller on Wi-Fi…",
+        )
+    }
+
+    fun startAsController() {
+        stopAll()
+        acquireMulticastLock()
+        val host = NearbyMediaHostServer(context).apply { start() }
+        mediaHostServer = host
+
+        _state.value = NearbyState(
+            role = NearbyRole.CONTROLLER,
+            localIp = getLocalIpv4Address(),
+            isDiscovering = true,
+            statusText = "Searching for Walkman speakers on Wi-Fi…",
+        )
+        startDiscovery()
+    }
+
+    fun refreshDiscovery() {
+        if (_state.value.role != NearbyRole.CONTROLLER) return
+        stopDiscovery()
+        _state.update {
+            it.copy(
+                isDiscovering = true,
+                discoveredDevices = emptyList(),
+                statusText = "Searching for Walkman speakers on Wi-Fi…",
+            )
+        }
+        startDiscovery()
+    }
+
+    fun pairWithDevice(
+        device: NearbyDevice,
+        pin: String,
+        onResult: (Boolean, String) -> Unit,
+    ) {
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                runCatching {
+                    val req = JSONObject().apply {
+                        put("pin", pin.trim())
+                        put("deviceName", Build.MODEL ?: "Walkman")
+                    }
+                    val resp = postJson("${device.baseUrl}/pair", req.toString(), null)
+                    val code = resp.first
+                    val body = resp.second
+                    if (code in 200..299) {
+                        val json = JSONObject(body)
+                        val token = json.getString("token")
+                        val speakerName = json.optString("device", device.displayName)
+                        Result.success(token to speakerName)
+                    } else {
+                        Result.failure(IllegalStateException("Invalid PIN or connection refused"))
+                    }
+                }.getOrElse { Result.failure(it) }
+            }
+
+            result.onSuccess { (token, speakerName) ->
+                pairedPeer = device
+                pairedToken = token
+                _state.update {
+                    it.copy(
+                        isPaired = true,
+                        peerName = speakerName,
+                        statusText = "Paired with $speakerName. Tap any song to play on it.",
+                    )
+                }
+                onResult(true, "Connected to $speakerName")
+            }.onFailure { err ->
+                onResult(false, err.message ?: "Pairing failed")
+            }
+        }
+    }
+
+    fun castPlayQueue(tracks: List<Track>, startIndex: Int) {
+        val target = tracks.getOrNull(startIndex) ?: return
+        _state.update {
+            it.copy(
+                controllerQueue = tracks,
+                controllerIndex = startIndex,
+            )
+        }
+        sendTrackToSpeaker(target)
+    }
+
+    fun castControl(action: String, positionMs: Long = 0L) {
+        when (action) {
+            "next" -> {
+                val q = _state.value.controllerQueue
+                val idx = _state.value.controllerIndex
+                if (q.isNotEmpty() && idx + 1 in q.indices) {
+                    castPlayQueue(q, idx + 1)
+                }
+                return
+            }
+            "prev" -> {
+                val q = _state.value.controllerQueue
+                val idx = _state.value.controllerIndex
+                if (q.isNotEmpty() && idx - 1 in q.indices) {
+                    castPlayQueue(q, idx - 1)
+                }
+                return
+            }
+        }
+
+        val peer = pairedPeer ?: return
+        val token = pairedToken ?: return
+        scope.launch(Dispatchers.IO) {
+            runCatching {
+                val body = JSONObject().apply {
+                    put("action", action)
+                    put("positionMs", positionMs)
+                }
+                postJson("${peer.baseUrl}/control", body.toString(), token)
+            }
+        }
+    }
+
+    private fun sendTrackToSpeaker(track: Track) {
+        val peer = pairedPeer ?: return
+        val token = pairedToken ?: return
+        val host = mediaHostServer ?: return
+        val localIp = getLocalIpv4Address() ?: return
+        val port = host.start()
+        host.registerTrack(track)
+
+        val base = "http://$localIp:$port"
+        val payload = JSONObject().apply {
+            put("trackId", track.id)
+            put("title", track.title)
+            put("artist", track.artist)
+            put("album", track.album)
+            put("durationMs", track.durationMs)
+            put("streamUrl", "$base/stream/${track.id}")
+            put("artworkUrl", "$base/art/${track.id}")
+            put("downloadUrl", "$base/download/${track.id}")
+            put("fileName", host.buildSafeFileName(track))
+            put("mimeType", context.contentResolver.getType(track.contentUri) ?: "audio/mpeg")
+        }
+
+        scope.launch {
+            _state.update { it.copy(statusText = "Playing \"${track.title}\" on ${it.peerName ?: "Speaker"}") }
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    postJson("${peer.baseUrl}/play", payload.toString(), token)
+                }
+            }
+        }
+    }
+
+    private fun handleIncomingPlay(payload: NearbyTrackPayload) {
+        _state.update {
+            it.copy(
+                activeRemoteTrack = payload,
+                statusText = "Playing: ${payload.title} — ${payload.artist}",
+            )
+        }
+        val remoteTrack = Track(
+            id = -kotlin.math.abs(payload.trackId.takeIf { it != 0L } ?: System.currentTimeMillis()),
+            title = payload.title,
+            artist = payload.artist,
+            album = payload.album,
+            albumId = -1L,
+            durationMs = payload.durationMs,
+            contentUri = Uri.parse(payload.streamUrl),
+            artworkUri = payload.artworkUrl.takeIf { it.isNotBlank() }?.let { Uri.parse(it) },
+            folderPath = "Nearby Playing",
+            folderName = "Nearby Playing",
+            source = TrackSource.LOCAL,
+        )
+        playbackController.playQueueLocalOnly(listOf(remoteTrack), 0)
+    }
+
+    private fun handleIncomingControl(action: String, positionMs: Long) {
+        when (action) {
+            "toggle" -> playbackController.togglePlayPauseLocalOnly()
+            "pause" -> playbackController.pauseLocalOnly()
+            "play" -> playbackController.playLocalOnly()
+            "seek" -> playbackController.seekToLocalOnly(positionMs)
+        }
+    }
+
+    fun downloadActiveRemoteTrack(onComplete: (Boolean, String) -> Unit) {
+        val payload = _state.value.activeRemoteTrack ?: return
+        if (_state.value.isDownloading) return
+
+        _state.update { it.copy(isDownloading = true, downloadProgressPct = 0) }
+        scope.launch {
+            val result = withContext(Dispatchers.IO) {
+                downloadTrackToMusicFolder(payload) { pct ->
+                    _state.update { it.copy(downloadProgressPct = pct) }
+                }
+            }
+            _state.update { it.copy(isDownloading = false, downloadProgressPct = 0) }
+            result.onSuccess { msg ->
+                onComplete(true, msg)
+            }.onFailure { err ->
+                onComplete(false, err.message ?: "Download failed")
+            }
+        }
+    }
+
+    private fun downloadTrackToMusicFolder(
+        payload: NearbyTrackPayload,
+        onProgress: (Int) -> Unit,
+    ): Result<String> = runCatching {
+        val conn = (URL(payload.downloadUrl).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 12_000
+            readTimeout = 20_000
+        }
+        try {
+            if (conn.responseCode !in 200..299) {
+                error("HTTP ${conn.responseCode}")
+            }
+            val total = conn.contentLengthLong
+            val fileName = payload.fileName.ifBlank { "${payload.artist} - ${payload.title}.mp3" }
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val values = ContentValues().apply {
+                    put(MediaStore.Audio.Media.DISPLAY_NAME, fileName)
+                    put(MediaStore.Audio.Media.MIME_TYPE, payload.mimeType.ifBlank { "audio/mpeg" })
+                    put(MediaStore.Audio.Media.TITLE, payload.title)
+                    put(MediaStore.Audio.Media.ARTIST, payload.artist)
+                    put(MediaStore.Audio.Media.ALBUM, payload.album)
+                    put(MediaStore.Audio.Media.RELATIVE_PATH, "${Environment.DIRECTORY_MUSIC}/Walkman")
+                    put(MediaStore.Audio.Media.IS_MUSIC, 1)
+                    put(MediaStore.Audio.Media.IS_PENDING, 1)
+                }
+                val resolver = context.contentResolver
+                val itemUri = resolver.insert(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, values)
+                    ?: error("Failed to create MediaStore entry")
+
+                resolver.openOutputStream(itemUri)?.use { out ->
+                    copyWithProgress(conn.inputStream, out, total, onProgress)
+                } ?: error("Cannot write to MediaStore")
+
+                values.clear()
+                values.put(MediaStore.Audio.Media.IS_PENDING, 0)
+                resolver.update(itemUri, values, null, null)
+                "Saved to Music/Walkman/$fileName"
+            } else {
+                val dir = File(
+                    Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
+                    "Walkman"
+                ).apply { mkdirs() }
+                val target = File(dir, fileName)
+                FileOutputStream(target).use { out ->
+                    copyWithProgress(conn.inputStream, out, total, onProgress)
+                }
+                "Saved to ${target.absolutePath}"
+            }
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun copyWithProgress(
+        input: java.io.InputStream,
+        output: java.io.OutputStream,
+        totalBytes: Long,
+        onProgress: (Int) -> Unit,
+    ) {
+        val buf = ByteArray(16 * 1024)
+        var copied = 0L
+        var lastPct = -1
+        while (true) {
+            val read = input.read(buf)
+            if (read <= 0) break
+            output.write(buf, 0, read)
+            copied += read
+            if (totalBytes > 0L) {
+                val pct = ((copied * 100L) / totalBytes).toInt().coerceIn(0, 100)
+                if (pct != lastPct) {
+                    lastPct = pct
+                    onProgress(pct)
+                }
+            }
+        }
+        output.flush()
+    }
+
+    fun stopAll() {
+        val peer = pairedPeer
+        val token = pairedToken
+        if (peer != null && token != null) {
+            scope.launch(Dispatchers.IO) {
+                runCatching { postJson("${peer.baseUrl}/disconnect", "{}", token) }
+            }
+        }
+        pairedPeer = null
+        pairedToken = null
+        stopDiscovery()
+        unregisterNsdService()
+        receiverServer?.stop()
+        receiverServer = null
+        mediaHostServer?.stop()
+        mediaHostServer = null
+        releaseMulticastLock()
+        _state.value = NearbyState()
+    }
+
+    private fun registerNsdService(port: Int) {
+        val mgr = nsdManager ?: return
+        val info = NsdServiceInfo().apply {
+            serviceName = "Walkman-${Build.MODEL ?: "Device"}"
+            serviceType = SERVICE_TYPE
+            setPort(port)
+        }
+        val listener = object : NsdManager.RegistrationListener {
+            override fun onServiceRegistered(serviceInfo: NsdServiceInfo) = Unit
+            override fun onRegistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
+            override fun onServiceUnregistered(serviceInfo: NsdServiceInfo) = Unit
+            override fun onUnregistrationFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
+        }
+        registrationListener = listener
+        runCatching { mgr.registerService(info, NsdManager.PROTOCOL_DNS_SD, listener) }
+    }
+
+    private fun unregisterNsdService() {
+        val mgr = nsdManager ?: return
+        val listener = registrationListener ?: return
+        registrationListener = null
+        runCatching { mgr.unregisterService(listener) }
+    }
+
+    private fun startDiscovery() {
+        val mgr = nsdManager ?: return
+        val listener = object : NsdManager.DiscoveryListener {
+            override fun onDiscoveryStarted(regType: String) = Unit
+            override fun onServiceFound(service: NsdServiceInfo) {
+                if (service.serviceType != SERVICE_TYPE) return
+                mgr.resolveService(service, object : NsdManager.ResolveListener {
+                    override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
+                    override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
+                        val hostAddr = serviceInfo.host?.hostAddress ?: return
+                        if (hostAddr == getLocalIpv4Address() && serviceInfo.port == receiverServer?.port) return
+                        val found = NearbyDevice(
+                            serviceName = serviceInfo.serviceName,
+                            displayName = serviceInfo.serviceName.removePrefix("Walkman-"),
+                            host = hostAddr,
+                            port = serviceInfo.port,
+                        )
+                        _state.update { cur ->
+                            val updated = (cur.discoveredDevices.filterNot {
+                                it.host == found.host && it.port == found.port
+                            } + found)
+                            cur.copy(
+                                discoveredDevices = updated,
+                                statusText = "Found ${updated.size} device(s) on Wi-Fi",
+                            )
+                        }
+                    }
+                })
+            }
+
+            override fun onServiceLost(service: NsdServiceInfo) {
+                _state.update { cur ->
+                    cur.copy(
+                        discoveredDevices = cur.discoveredDevices.filterNot { it.serviceName == service.serviceName }
+                    )
+                }
+            }
+
+            override fun onDiscoveryStopped(serviceType: String) = Unit
+            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
+                _state.update { it.copy(isDiscovering = false, statusText = "Wi-Fi discovery failed ($errorCode)") }
+            }
+
+            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
+        }
+        discoveryListener = listener
+        runCatching { mgr.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener) }
+    }
+
+    private fun stopDiscovery() {
+        val mgr = nsdManager ?: return
+        val listener = discoveryListener ?: return
+        discoveryListener = null
+        runCatching { mgr.stopServiceDiscovery(listener) }
+    }
+
+    private fun acquireMulticastLock() {
+        runCatching {
+            if (multicastLock == null) {
+                multicastLock = wifiManager?.createMulticastLock("walkman_nearby_lock")?.apply {
+                    setReferenceCounted(false)
+                }
+            }
+            multicastLock?.takeIf { !it.isHeld }?.acquire()
+        }
+    }
+
+    private fun releaseMulticastLock() {
+        runCatching {
+            multicastLock?.takeIf { it.isHeld }?.release()
+        }
+    }
+
+    private fun postJson(urlStr: String, jsonBody: String, token: String?): Pair<Int, String> {
+        val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            requestMethod = "POST"
+            connectTimeout = 5000
+            readTimeout = 8000
+            doOutput = true
+            setRequestProperty("Content-Type", "application/json; charset=utf-8")
+            if (!token.isNullOrBlank()) {
+                setRequestProperty("X-Walkman-Token", token)
+            }
+        }
+        return try {
+            conn.outputStream.use { it.write(jsonBody.toByteArray(StandardCharsets.UTF_8)) }
+            val code = conn.responseCode
+            val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+            val text = stream?.bufferedReader(StandardCharsets.UTF_8)?.use { it.readText() }.orEmpty()
+            code to text
+        } finally {
+            conn.disconnect()
+        }
+    }
+
+    private fun getLocalIpv4Address(): String? = runCatching {
+        val interfaces = NetworkInterface.getNetworkInterfaces() ?: return null
+        while (interfaces.hasMoreElements()) {
+            val iface = interfaces.nextElement()
+            if (!iface.isUp || iface.isLoopback) continue
+            val addrs = iface.inetAddresses
+            while (addrs.hasMoreElements()) {
+                val addr = addrs.nextElement()
+                if (!addr.isLoopbackAddress && addr is Inet4Address) {
+                    val host = addr.hostAddress
+                    if (!host.isNullOrBlank() && !host.startsWith("127.")) {
+                        return host
+                    }
+                }
+            }
+        }
+        null
+    }.getOrNull()
+
+    companion object {
+        const val SERVICE_TYPE = "_walkman-nearby._tcp."
+    }
+}

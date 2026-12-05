@@ -26,6 +26,7 @@
     <string name="section_folders">Folders</string>
     <string name="section_cloud">Google Drive</string>
     <string name="section_timescape">Timescape™</string>
+    <string name="section_nearby">Nearby Playing™</string>
     <string name="timescape_tab_listened">Listened</string>
     <string name="timescape_tab_added">Added</string>
     <string name="timescape_empty_day">No activity for this day</string>

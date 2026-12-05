@@ -38,6 +38,8 @@ class MediaStoreRepository(private val context: Context) {
 
         val selection = "${MediaStore.Audio.Media.IS_MUSIC} != 0 AND ${MediaStore.Audio.Media.DURATION} > 1000"
         val sortOrder = "${MediaStore.Audio.Media.TITLE} COLLATE NOCASE ASC"
+        val walkmanPrefs = WalkmanPreferences(context)
+        val overrides = walkmanPrefs.trackOverrides
 
         runCatching {
             context.contentResolver.query(collection, projection, selection, null, sortOrder)?.use { cursor ->
@@ -67,23 +69,22 @@ class MediaStoreRepository(private val context: Context) {
                     val contentUri = ContentUris.withAppendedId(MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, id)
                     val artworkUri = ContentUris.withAppendedId(ALBUM_ART_URI, albumId)
 
-                    tracks.add(
-                        Track(
-                            id = id,
-                            title = title,
-                            artist = artist,
-                            album = album,
-                            albumId = albumId,
-                            durationMs = durationMs,
-                            contentUri = contentUri,
-                            artworkUri = artworkUri,
-                            folderPath = folderPath,
-                            folderName = folderName,
-                            trackNumber = cursor.getInt(trackCol),
-                            dateAddedSec = cursor.getLong(addedCol),
-                            source = TrackSource.LOCAL,
-                        )
+                    val rawTrack = Track(
+                        id = id,
+                        title = title,
+                        artist = artist,
+                        album = album,
+                        albumId = albumId,
+                        durationMs = durationMs,
+                        contentUri = contentUri,
+                        artworkUri = artworkUri,
+                        folderPath = folderPath,
+                        folderName = folderName,
+                        trackNumber = cursor.getInt(trackCol),
+                        dateAddedSec = cursor.getLong(addedCol),
+                        source = TrackSource.LOCAL,
                     )
+                    tracks.add(walkmanPrefs.applyTrackOverride(rawTrack, overrides))
                 }
             }
         }

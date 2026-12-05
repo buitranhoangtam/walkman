@@ -164,6 +164,7 @@ class MainActivity : AppCompatActivity() {
             DrawerMenuItem("folders", getString(R.string.section_folders), R.drawable.ic_folder),
             DrawerMenuItem("cloud", getString(R.string.section_cloud), R.drawable.ic_cloud),
             DrawerMenuItem("timescape", getString(R.string.section_timescape), R.drawable.ic_timescape),
+            DrawerMenuItem("nearby", getString(R.string.section_nearby), R.drawable.ic_nearby_playing),
             DrawerMenuItem("eq", getString(R.string.section_equalizer), R.drawable.ic_equalizer),
             DrawerMenuItem("settings", getString(R.string.section_settings), R.drawable.ic_settings),
         )
@@ -186,6 +187,7 @@ class MainActivity : AppCompatActivity() {
             "folders" -> switchToSection(LibrarySection.FOLDERS, id)
             "cloud" -> switchToSection(LibrarySection.CLOUD, id)
             "timescape" -> startActivity(Intent(this, TimescapeActivity::class.java))
+            "nearby" -> startActivity(Intent(this, NearbyPlayingActivity::class.java))
             "eq" -> openEqualizer()
             "settings" -> startActivity(Intent(this, SettingsActivity::class.java))
         }

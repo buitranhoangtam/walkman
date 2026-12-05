@@ -2,10 +2,14 @@ package com.sonyericsson.music.data
 
 import android.content.Context
 import android.content.SharedPreferences
+import android.net.Uri
 import com.sonyericsson.music.model.Playlist
+import com.sonyericsson.music.model.Track
+import com.sonyericsson.music.model.TrackMetadataOverride
 import com.sonyericsson.music.model.WalkmanSyncPayload
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
+import java.io.File
 
 class WalkmanPreferences(context: Context) {
     private val prefs: SharedPreferences =
@@ -127,6 +131,39 @@ class WalkmanPreferences(context: Context) {
         playlists = playlists.filterNot { it.id == playlistId }
     }
 
+    var trackOverrides: Map<Long, TrackMetadataOverride>
+        get() {
+            val raw = prefs.getString(KEY_TRACK_OVERRIDES_JSON, null) ?: return emptyMap()
+            return runCatching { json.decodeFromString<List<TrackMetadataOverride>>(raw) }
+                .getOrElse { emptyList() }
+                .associateBy { it.trackId }
+        }
+        set(value) {
+            prefs.edit().putString(KEY_TRACK_OVERRIDES_JSON, json.encodeToString(value.values.toList())).apply()
+        }
+
+    fun getTrackOverride(trackId: Long): TrackMetadataOverride? = trackOverrides[trackId]
+
+    fun saveTrackOverride(override: TrackMetadataOverride) {
+        val current = trackOverrides.toMutableMap()
+        current[override.trackId] = override
+        trackOverrides = current
+    }
+
+    fun applyTrackOverride(track: Track, overrides: Map<Long, TrackMetadataOverride> = trackOverrides): Track {
+        val ov = overrides[track.id] ?: return track
+        val artUri = ov.artworkFilePath
+            ?.takeIf { it.isNotBlank() && File(it).exists() }
+            ?.let { Uri.fromFile(File(it)) }
+            ?: track.artworkUri
+        return track.copy(
+            title = ov.title.ifBlank { track.title },
+            artist = ov.artist.ifBlank { track.artist },
+            album = ov.album.ifBlank { track.album },
+            artworkUri = artUri,
+        )
+    }
+
     fun exportSyncPayload(): WalkmanSyncPayload = WalkmanSyncPayload(
         updatedAt = System.currentTimeMillis(),
         playlists = playlists,
@@ -177,5 +214,6 @@ class WalkmanPreferences(context: Context) {
         const val KEY_PLAYLISTS_JSON = "pref_key_playlists_json"
         const val KEY_FAVORITES = "pref_key_favorites"
         const val KEY_RECENTLY_PLAYED = "pref_key_recently_played"
+        const val KEY_TRACK_OVERRIDES_JSON = "pref_key_track_overrides_json"
     }
 }

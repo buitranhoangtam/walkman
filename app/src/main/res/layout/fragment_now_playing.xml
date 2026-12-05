@@ -52,9 +52,21 @@
                 android:visibility="invisible" />
 
             <ImageButton
+                android:id="@+id/now_playing_infinite_btn"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="More track extensions"
+                android:padding="8dp"
+                android:scaleType="centerInside"
+                android:src="@drawable/ic_walkman_infinite"
+                android:tint="@android:color/white" />
+
+            <ImageButton
                 android:id="@+id/now_playing_favorite_btn"
                 android:layout_width="40dp"
                 android:layout_height="40dp"
+                android:layout_marginStart="4dp"
                 android:background="?attr/selectableItemBackgroundBorderless"
                 android:contentDescription="Favorite"
                 android:src="@drawable/ic_favorite_border"

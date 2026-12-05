@@ -11,10 +11,10 @@ android {
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.sonyericsson.music"
+        applicationId = "com.sonyericsson.walkman"
         minSdk = 26
         targetSdk = 36
-        versionCode = 17435655
+        versionCode = 17435657
         versionName = "9.4.A.0.27"
     }
 
