@@ -56,7 +56,6 @@ class NearbyPlayingActivity : AppCompatActivity() {
         binding.nearbyModeControllerBtn.setOnClickListener { nearby.startAsController() }
         binding.nearbyModeSpeakerBtn.setOnClickListener { nearby.startAsSpeaker() }
         binding.nearbyRefreshBtn.setOnClickListener { nearby.refreshDiscovery() }
-        binding.nearbyManualIpBtn.setOnClickListener { showManualIpDialog() }
         binding.nearbyDownloadBtn.setOnClickListener {
             nearby.downloadActiveRemoteTrack { ok, msg ->
                 Toast.makeText(this, msg, if (ok) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()

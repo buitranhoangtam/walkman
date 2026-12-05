@@ -274,7 +274,11 @@ class NearbyReceiverHttpServer(
 
     fun start(): Int {
         if (serverSocket != null && port > 0) return port
-        val socket = ServerSocket(0, 16, InetAddress.getByName("0.0.0.0"))
+        val socket = runCatching {
+            ServerSocket(DEFAULT_RECEIVER_PORT, 16, InetAddress.getByName("0.0.0.0"))
+        }.getOrElse {
+            ServerSocket(0, 16, InetAddress.getByName("0.0.0.0"))
+        }
         serverSocket = socket
         port = socket.localPort
         acceptThread = Thread {
@@ -400,6 +404,10 @@ class NearbyReceiverHttpServer(
     private fun isAuthorized(headers: Map<String, String>): Boolean {
         val token = headers["x-walkman-token"]
         return !token.isNullOrBlank() && token == activeToken
+    }
+
+    companion object {
+        const val DEFAULT_RECEIVER_PORT = 36311
     }
 }
 

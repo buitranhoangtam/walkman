@@ -301,15 +301,6 @@
                             android:textStyle="bold" />
 
                         <Button
-                            android:id="@+id/nearby_manual_ip_btn"
-                            style="?attr/borderlessButtonStyle"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:fontFamily="@font/sf"
-                            android:text="Enter IP"
-                            android:textSize="12sp" />
-
-                        <Button
                             android:id="@+id/nearby_refresh_btn"
                             style="?attr/borderlessButtonStyle"
                             android:layout_width="wrap_content"

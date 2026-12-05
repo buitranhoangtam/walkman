@@ -27,11 +27,15 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
+import java.net.DatagramPacket
+import java.net.DatagramSocket
 import java.net.HttpURLConnection
 import java.net.Inet4Address
+import java.net.InetAddress
 import java.net.NetworkInterface
 import java.net.URL
 import java.nio.charset.StandardCharsets
+import java.util.concurrent.Executors
 import kotlin.random.Random
 
 class NearbyPlayingManager(
@@ -51,6 +55,8 @@ class NearbyPlayingManager(
     private var registrationListener: NsdManager.RegistrationListener? = null
     private var discoveryListener: NsdManager.DiscoveryListener? = null
     private var pinTimerJob: Job? = null
+    private var udpListenerSocket: DatagramSocket? = null
+    private var activeDiscoveryJob: Job? = null
 
     private var pairedPeer: NearbyDevice? = null
     private var pairedToken: String? = null
@@ -100,6 +106,7 @@ class NearbyPlayingManager(
         val port = server.start()
         receiverServer = server
         registerNsdService(port)
+        startUdpSpeakerResponder(port)
 
         _state.value = NearbyState(
             role = NearbyRole.SPEAKER,
@@ -422,6 +429,7 @@ class NearbyPlayingManager(
         pairedToken = null
         stopDiscovery()
         unregisterNsdService()
+        stopUdpSpeakerResponder()
         receiverServer?.stop()
         receiverServer = null
         mediaHostServer?.stop()
@@ -455,59 +463,193 @@ class NearbyPlayingManager(
     }
 
     private fun startDiscovery() {
-        val mgr = nsdManager ?: return
-        val listener = object : NsdManager.DiscoveryListener {
-            override fun onDiscoveryStarted(regType: String) = Unit
-            override fun onServiceFound(service: NsdServiceInfo) {
-                if (service.serviceType != SERVICE_TYPE) return
-                mgr.resolveService(service, object : NsdManager.ResolveListener {
-                    override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
-                    override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
-                        val hostAddr = serviceInfo.host?.hostAddress ?: return
-                        if (hostAddr == getLocalIpv4Address() && serviceInfo.port == receiverServer?.port) return
-                        val found = NearbyDevice(
-                            serviceName = serviceInfo.serviceName,
-                            displayName = serviceInfo.serviceName.removePrefix("Walkman-"),
-                            host = hostAddr,
-                            port = serviceInfo.port,
-                        )
-                        _state.update { cur ->
-                            val updated = (cur.discoveredDevices.filterNot {
-                                it.host == found.host && it.port == found.port
-                            } + found)
-                            cur.copy(
-                                discoveredDevices = updated,
-                                statusText = "Found ${updated.size} device(s) on Wi-Fi",
+        val mgr = nsdManager
+        if (mgr != null) {
+            val listener = object : NsdManager.DiscoveryListener {
+                override fun onDiscoveryStarted(regType: String) = Unit
+                override fun onServiceFound(service: NsdServiceInfo) {
+                    if (service.serviceType != SERVICE_TYPE) return
+                    mgr.resolveService(service, object : NsdManager.ResolveListener {
+                        override fun onResolveFailed(serviceInfo: NsdServiceInfo, errorCode: Int) = Unit
+                        override fun onServiceResolved(serviceInfo: NsdServiceInfo) {
+                            val hostAddr = serviceInfo.host?.hostAddress ?: return
+                            addDiscoveredDevice(
+                                serviceName = serviceInfo.serviceName,
+                                displayName = serviceInfo.serviceName.removePrefix("Walkman-"),
+                                host = hostAddr,
+                                port = serviceInfo.port,
                             )
                         }
-                    }
-                })
-            }
-
-            override fun onServiceLost(service: NsdServiceInfo) {
-                _state.update { cur ->
-                    cur.copy(
-                        discoveredDevices = cur.discoveredDevices.filterNot { it.serviceName == service.serviceName }
-                    )
+                    })
                 }
-            }
 
-            override fun onDiscoveryStopped(serviceType: String) = Unit
-            override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) {
-                _state.update { it.copy(isDiscovering = false, statusText = "Wi-Fi discovery failed ($errorCode)") }
-            }
+                override fun onServiceLost(service: NsdServiceInfo) {
+                    _state.update { cur ->
+                        cur.copy(
+                            discoveredDevices = cur.discoveredDevices.filterNot { it.serviceName == service.serviceName }
+                        )
+                    }
+                }
 
-            override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
+                override fun onDiscoveryStopped(serviceType: String) = Unit
+                override fun onStartDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
+                override fun onStopDiscoveryFailed(serviceType: String, errorCode: Int) = Unit
+            }
+            discoveryListener = listener
+            runCatching { mgr.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener) }
         }
-        discoveryListener = listener
-        runCatching { mgr.discoverServices(SERVICE_TYPE, NsdManager.PROTOCOL_DNS_SD, listener) }
+
+        // Parallel UDP broadcast + fast subnet scan so MIUI/router mDNS blocks never stop discovery
+        activeDiscoveryJob?.cancel()
+        activeDiscoveryJob = scope.launch(Dispatchers.IO) {
+            launch { sendUdpDiscoverBroadcast() }
+            launch { fastSubnetPingScan() }
+        }
     }
 
     private fun stopDiscovery() {
+        activeDiscoveryJob?.cancel()
+        activeDiscoveryJob = null
         val mgr = nsdManager ?: return
         val listener = discoveryListener ?: return
         discoveryListener = null
         runCatching { mgr.stopServiceDiscovery(listener) }
+    }
+
+    private fun addDiscoveredDevice(
+        serviceName: String,
+        displayName: String,
+        host: String,
+        port: Int,
+    ) {
+        if (host == getLocalIpv4Address() && port == receiverServer?.port) return
+        val found = NearbyDevice(
+            serviceName = serviceName,
+            displayName = displayName,
+            host = host,
+            port = port,
+        )
+        _state.update { cur ->
+            val updated = (cur.discoveredDevices.filterNot {
+                it.host == found.host && it.port == found.port
+            } + found)
+            cur.copy(
+                discoveredDevices = updated,
+                statusText = "Found ${updated.size} speaker(s) on Wi-Fi — tap to enter 6-digit PIN",
+            )
+        }
+    }
+
+    private fun startUdpSpeakerResponder(receiverPort: Int) {
+        stopUdpSpeakerResponder()
+        Thread {
+            runCatching {
+                val sock = DatagramSocket(UDP_DISCOVERY_PORT).apply {
+                    broadcast = true
+                }
+                udpListenerSocket = sock
+                val buf = ByteArray(512)
+                val replyPayload = "WALKMAN_SPEAKER|${Build.MODEL ?: "Walkman"}|$receiverPort"
+                    .toByteArray(StandardCharsets.UTF_8)
+                while (!sock.isClosed) {
+                    val pkt = DatagramPacket(buf, buf.size)
+                    sock.receive(pkt)
+                    val msg = String(pkt.data, 0, pkt.length, StandardCharsets.UTF_8).trim()
+                    if (msg == "WALKMAN_DISCOVER") {
+                        val reply = DatagramPacket(replyPayload, replyPayload.size, pkt.address, pkt.port)
+                        sock.send(reply)
+                    }
+                }
+            }
+        }.apply {
+            isDaemon = true
+            name = "WalkmanUdpResponder"
+            start()
+        }
+    }
+
+    private fun stopUdpSpeakerResponder() {
+        runCatching { udpListenerSocket?.close() }
+        udpListenerSocket = null
+    }
+
+    private fun sendUdpDiscoverBroadcast() {
+        runCatching {
+            DatagramSocket().use { sock ->
+                sock.broadcast = true
+                sock.soTimeout = 1500
+                val payload = "WALKMAN_DISCOVER".toByteArray(StandardCharsets.UTF_8)
+                val targets = buildList {
+                    add(InetAddress.getByName("255.255.255.255"))
+                    val local = getLocalIpv4Address()
+                    if (local != null) {
+                        val prefix = local.substringBeforeLast('.', "")
+                        if (prefix.isNotEmpty()) {
+                            add(InetAddress.getByName("$prefix.255"))
+                        }
+                    }
+                }
+                targets.forEach { addr ->
+                    runCatching {
+                        sock.send(DatagramPacket(payload, payload.size, addr, UDP_DISCOVERY_PORT))
+                    }
+                }
+
+                val deadline = System.currentTimeMillis() + 1800L
+                val buf = ByteArray(512)
+                while (System.currentTimeMillis() < deadline) {
+                    val pkt = DatagramPacket(buf, buf.size)
+                    sock.receive(pkt)
+                    val msg = String(pkt.data, 0, pkt.length, StandardCharsets.UTF_8).trim()
+                    if (msg.startsWith("WALKMAN_SPEAKER|")) {
+                        val parts = msg.split("|")
+                        val model = parts.getOrNull(1)?.ifBlank { "Walkman" } ?: "Walkman"
+                        val port = parts.getOrNull(2)?.toIntOrNull() ?: NearbyReceiverHttpServer.DEFAULT_RECEIVER_PORT
+                        val host = pkt.address.hostAddress ?: continue
+                        addDiscoveredDevice("Walkman-$model", model, host, port)
+                    }
+                }
+            }
+        }
+    }
+
+    private fun fastSubnetPingScan() {
+        val localIp = getLocalIpv4Address() ?: return
+        val prefix = localIp.substringBeforeLast('.', "")
+        if (prefix.isEmpty()) return
+        val pool = Executors.newFixedThreadPool(32)
+        try {
+            for (lastOctet in 1..254) {
+                val candidate = "$prefix.$lastOctet"
+                if (candidate == localIp) continue
+                pool.execute {
+                    runCatching {
+                        val conn = (URL("http://$candidate:${NearbyReceiverHttpServer.DEFAULT_RECEIVER_PORT}/ping")
+                            .openConnection() as HttpURLConnection).apply {
+                            connectTimeout = 350
+                            readTimeout = 350
+                        }
+                        try {
+                            if (conn.responseCode == 200) {
+                                val text = conn.inputStream.bufferedReader(StandardCharsets.UTF_8).use { it.readText() }
+                                val json = JSONObject(text)
+                                val name = json.optString("device", candidate)
+                                addDiscoveredDevice(
+                                    serviceName = "Walkman-$name",
+                                    displayName = name,
+                                    host = candidate,
+                                    port = NearbyReceiverHttpServer.DEFAULT_RECEIVER_PORT,
+                                )
+                            }
+                        } finally {
+                            conn.disconnect()
+                        }
+                    }
+                }
+            }
+        } finally {
+            pool.shutdown()
+        }
     }
 
     private fun acquireMulticastLock() {
@@ -570,5 +712,6 @@ class NearbyPlayingManager(
 
     companion object {
         const val SERVICE_TYPE = "_walkman-nearby._tcp."
+        const val UDP_DISCOVERY_PORT = 36319
     }
 }
