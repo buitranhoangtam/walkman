@@ -41,14 +41,11 @@ object SquareGawArtworkHelper {
 
         val letters = extractTwoLetters(label)
         val fontSize = safeSize * 1.38f
-        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val textPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.SUBPIXEL_TEXT_FLAG).apply {
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
             textSize = fontSize
-            style = Paint.Style.FILL_AND_STROKE
-            strokeWidth = fontSize * 0.04f
-            strokeJoin = Paint.Join.ROUND
-            strokeCap = Paint.Cap.ROUND
+            style = Paint.Style.FILL
         }
 
         // Xoay canvas -11 độ quanh tâm để chữ cái có độ nghiêng chuẩn 10-12 độ

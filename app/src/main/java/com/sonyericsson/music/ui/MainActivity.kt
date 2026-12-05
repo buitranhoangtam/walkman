@@ -199,6 +199,10 @@ class MainActivity : AppCompatActivity() {
         binding.floatingChrome.miniPlayerArt.getLocationInWindow(miniArtLoc)
         val fragment = NowPlayingFragment().apply {
             onOpenEqualizer = { openEqualizer() }
+            onStartShrinkDismiss = {
+                chromeController.setBackMode(isLibraryDrilled)
+                chromeController.setMode(ChromeMode.MINI_PLAYER)
+            }
             arguments = Bundle().apply {
                 putInt(NowPlayingFragment.ARG_ORIGIN_X, miniArtLoc[0] + binding.floatingChrome.miniPlayerArt.width / 2)
                 putInt(NowPlayingFragment.ARG_ORIGIN_Y, miniArtLoc[1] + binding.floatingChrome.miniPlayerArt.height / 2)

@@ -47,6 +47,7 @@ class NowPlayingFragment : Fragment() {
     private var pendingDirection: Int = 0 // 1 = forward, -1 = back
 
     var onOpenEqualizer: (() -> Unit)? = null
+    var onStartShrinkDismiss: (() -> Unit)? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -294,35 +295,37 @@ class NowPlayingFragment : Fragment() {
     }
 
     private fun dismissWithShrinkToMiniPlayer() {
+        onStartShrinkDismiss?.invoke()
+
         val originX = arguments?.getInt(ARG_ORIGIN_X, -1) ?: -1
         val originY = arguments?.getInt(ARG_ORIGIN_Y, -1) ?: -1
         val originSize = arguments?.getInt(ARG_ORIGIN_SIZE, 0) ?: 0
 
-        val loc = IntArray(2)
-        binding.nowPlayingFlickContainer.getLocationInWindow(loc)
+        val parentLoc = IntArray(2)
+        (binding.nowPlayingFlickContainer.parent as? View)?.getLocationInWindow(parentLoc)
         val w = binding.nowPlayingFlickContainer.width.coerceAtLeast(1)
         val h = binding.nowPlayingFlickContainer.height.coerceAtLeast(1)
         val targetSize = minOf(w, h).toFloat()
-        val curCenterX = loc[0] + w / 2f - binding.nowPlayingFlickContainer.translationX
-        val curCenterY = loc[1] + h / 2f - binding.nowPlayingFlickContainer.translationY
+        val restCenterX = parentLoc[0] + binding.nowPlayingFlickContainer.left + w / 2f
+        val restCenterY = parentLoc[1] + binding.nowPlayingFlickContainer.top + h / 2f
 
         binding.nowPlayingBlurBg.animate().alpha(0f).setDuration(200L).start()
         binding.nowPlayingScrim.animate().alpha(0f).setDuration(200L).start()
-        binding.nowPlayingTitle.animate().alpha(0f).setDuration(150L).start()
-        binding.nowPlayingArtist.animate().alpha(0f).setDuration(150L).start()
-        binding.nowPlayingAlbum.animate().alpha(0f).setDuration(150L).start()
-        binding.nowPlayingSeekbar.animate().alpha(0f).setDuration(150L).start()
+        binding.nowPlayingTitle.animate().alpha(0f).setDuration(140L).start()
+        binding.nowPlayingArtist.animate().alpha(0f).setDuration(140L).start()
+        binding.nowPlayingAlbum.animate().alpha(0f).setDuration(140L).start()
+        binding.nowPlayingSeekbar.animate().alpha(0f).setDuration(140L).start()
 
         val artAnim = binding.nowPlayingFlickContainer.animate()
-            .setDuration(220L)
-            .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator())
+            .setDuration(230L)
+            .setInterpolator(android.view.animation.DecelerateInterpolator(1.3f))
 
         if (originX >= 0 && originY >= 0 && originSize > 0) {
             val endScale = (originSize / targetSize).coerceIn(0.08f, 0.5f)
             artAnim.scaleX(endScale)
                 .scaleY(endScale)
-                .translationX(originX - curCenterX)
-                .translationY(originY - curCenterY)
+                .translationX(originX - restCenterX)
+                .translationY(originY - restCenterY)
         } else {
             artAnim.scaleX(0.15f)
                 .scaleY(0.15f)

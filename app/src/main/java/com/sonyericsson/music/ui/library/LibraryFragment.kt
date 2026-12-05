@@ -20,6 +20,7 @@ import com.sonyericsson.music.model.LibrarySection
 import com.sonyericsson.music.model.Playlist
 import com.sonyericsson.music.model.Track
 import com.sonyericsson.music.model.TrackSource
+import com.sonyericsson.music.ui.player.PlayQueueBottomSheet
 import kotlinx.coroutines.launch
 
 class LibraryFragment : Fragment() {
@@ -56,6 +57,19 @@ class LibraryFragment : Fragment() {
             onItemClick = ::handleItemClick,
             onMoreClick = ::handleMoreClick,
             onHeaderSeeAllClick = ::handleHeaderSeeAllClick,
+            onBannerOpenClick = {
+                PlayQueueBottomSheet().show(childFragmentManager, "play_queue")
+            },
+            onTileTrackClick = { track ->
+                val app = requireActivity().application as WalkmanApp
+                val combined = (allTracks + cloudTracks).ifEmpty { listOf(track) }
+                val idx = combined.indexOfFirst { it.id == track.id }.coerceAtLeast(0)
+                app.playbackController.playQueue(combined, idx)
+            },
+            onTileMoreClick = { track ->
+                TrackActionsHelper.showTrackOptions(requireContext(), track) { renderList() }
+            },
+            onShowMoreClick = { tag -> handleShowMoreAction(tag) },
         )
         binding.libraryRecyclerView.layoutManager = LinearLayoutManager(requireContext())
         binding.libraryRecyclerView.adapter = adapter
@@ -106,6 +120,7 @@ class LibraryFragment : Fragment() {
         val query = activeQuery.lowercase()
 
         if (query.isNotEmpty()) {
+            binding.librarySectionHeader.visibility = View.VISIBLE
             binding.librarySectionHeader.text = getString(R.string.action_search)
             val searchable = allTracks + cloudTracks
             val matched = searchable.filter {
@@ -119,11 +134,14 @@ class LibraryFragment : Fragment() {
 
         val drilled = drillTracks
         if (drilled != null) {
+            binding.librarySectionHeader.visibility = View.VISIBLE
             binding.librarySectionHeader.text = drillTitle ?: currentSection.titleResName
             submitTrackCards(drilled)
             return
         }
 
+        binding.librarySectionHeader.visibility =
+            if (currentSection == LibrarySection.HOME) View.GONE else View.VISIBLE
         binding.librarySectionHeader.text = when (currentSection) {
             LibrarySection.HOME -> getString(R.string.section_home)
             LibrarySection.PLAYLISTS -> getString(R.string.section_playlists)
@@ -204,40 +222,81 @@ class LibraryFragment : Fragment() {
 
     private fun buildLandingEntries(app: WalkmanApp): List<LibraryListEntry> {
         val entries = mutableListOf<LibraryListEntry>()
-        val trackMap = allTracks.associateBy { it.id }
+        val combined = allTracks + cloudTracks
+        val trackMap = combined.associateBy { it.id }
+        val pbState = app.playbackController.state.value
+
+        // Banner trên cùng (Play queue + nút OPEN giống ảnh 2)
+        entries.add(LibraryBannerItem(title = "Play queue"))
+        val queueOrTop = pbState.queue.ifEmpty { combined }.take(3)
+        if (queueOrTop.isNotEmpty()) {
+            entries.add(
+                LibraryGridRowItem(
+                    stableId = "grid_queue",
+                    tracks = queueOrTop,
+                    activeTrackId = pbState.currentTrack?.id,
+                    isPlaying = pbState.isPlaying,
+                )
+            )
+        }
 
         val recentTracks = app.preferences.recentlyPlayedIds.mapNotNull { trackMap[it] }
         if (recentTracks.isNotEmpty()) {
-            entries.add(LibraryHeaderItem("hdr_recent", "Recently played", TAG_RECENT))
-            recentTracks.take(4).forEach { entries.add(it.toCardItem("recent")) }
+            entries.add(LibraryHeaderItem("hdr_recent", "Recently played"))
+            entries.add(
+                LibraryGridRowItem(
+                    stableId = "grid_recent",
+                    tracks = recentTracks.take(3),
+                    activeTrackId = pbState.currentTrack?.id,
+                    isPlaying = pbState.isPlaying,
+                )
+            )
+            entries.add(LibraryShowMoreItem("more_recent", TAG_RECENT))
         }
 
-        val newlyAdded = allTracks.sortedByDescending { it.dateAddedSec }
+        val newlyAdded = combined.sortedByDescending { it.dateAddedSec }
         if (newlyAdded.isNotEmpty()) {
-            entries.add(LibraryHeaderItem("hdr_new", "Newly added", TAG_NEW))
-            newlyAdded.take(4).forEach { entries.add(it.toCardItem("new")) }
+            entries.add(LibraryHeaderItem("hdr_new", "Newly added"))
+            entries.add(
+                LibraryGridRowItem(
+                    stableId = "grid_new",
+                    tracks = newlyAdded.take(3),
+                    activeTrackId = pbState.currentTrack?.id,
+                    isPlaying = pbState.isPlaying,
+                )
+            )
+            entries.add(LibraryShowMoreItem("more_new", TAG_NEW))
         }
 
-        val favTracks = allTracks.filter { it.id in app.preferences.favoriteTrackIds }
-        if (favTracks.isNotEmpty()) {
-            entries.add(LibraryHeaderItem("hdr_fav", "Favorites", TAG_FAV))
-            favTracks.take(4).forEach { entries.add(it.toCardItem("fav")) }
-        }
-
-        if (allTracks.isNotEmpty()) {
-            entries.add(LibraryHeaderItem("hdr_all", "All songs", TAG_ALL_SONGS))
-            allTracks.take(15).forEach { entries.add(it.toCardItem("home_all")) }
+        if (combined.isNotEmpty()) {
+            entries.add(LibraryHeaderItem("hdr_all", "All songs"))
+            combined.take(6).chunked(3).forEachIndexed { idx, rowTracks ->
+                entries.add(
+                    LibraryGridRowItem(
+                        stableId = "grid_all_$idx",
+                        tracks = rowTracks,
+                        activeTrackId = pbState.currentTrack?.id,
+                        isPlaying = pbState.isPlaying,
+                    )
+                )
+            }
+            entries.add(LibraryShowMoreItem("more_all", TAG_ALL_SONGS))
         }
         return entries
     }
 
     private fun handleHeaderSeeAllClick(header: LibraryHeaderItem) {
+        header.actionTag?.let(::handleShowMoreAction)
+    }
+
+    private fun handleShowMoreAction(actionTag: String) {
         val app = requireActivity().application as WalkmanApp
-        val trackMap = allTracks.associateBy { it.id }
-        when (header.actionTag) {
+        val combined = allTracks + cloudTracks
+        val trackMap = combined.associateBy { it.id }
+        when (actionTag) {
             TAG_RECENT -> openDrill("Recently played", app.preferences.recentlyPlayedIds.mapNotNull { trackMap[it] })
-            TAG_NEW -> openDrill("Newly added", allTracks.sortedByDescending { it.dateAddedSec }.take(30))
-            TAG_FAV -> openDrill("Favorites", allTracks.filter { it.id in app.preferences.favoriteTrackIds })
+            TAG_NEW -> openDrill("Newly added", combined.sortedByDescending { it.dateAddedSec }.take(30))
+            TAG_FAV -> openDrill("Favorites", combined.filter { it.id in app.preferences.favoriteTrackIds })
             TAG_ALL_SONGS -> setSection(LibrarySection.SONGS)
         }
     }
