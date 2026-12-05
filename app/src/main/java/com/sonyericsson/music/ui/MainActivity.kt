@@ -62,7 +62,7 @@ class MainActivity : AppCompatActivity() {
 
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
-                .replace(R.id.main_content_container, libraryFragment, TAG_LIBRARY)
+                .add(R.id.main_content_container, libraryFragment, TAG_LIBRARY)
                 .commit()
         }
 
@@ -82,7 +82,8 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        if (libraryFragment.isAdded) {
+        val current = supportFragmentManager.findFragmentById(R.id.main_content_container)
+        if (libraryFragment.isAdded && current is LibraryFragment) {
             libraryFragment.reloadLibrary()
         }
     }
@@ -192,17 +193,19 @@ class MainActivity : AppCompatActivity() {
     private fun openNowPlaying() {
         val current = supportFragmentManager.findFragmentById(R.id.main_content_container)
         if (current is NowPlayingFragment) return
+
+        val miniArtLoc = IntArray(2)
+        binding.floatingChrome.miniPlayerArt.getLocationInWindow(miniArtLoc)
         val fragment = NowPlayingFragment().apply {
             onOpenEqualizer = { openEqualizer() }
+            arguments = Bundle().apply {
+                putInt(NowPlayingFragment.ARG_ORIGIN_X, miniArtLoc[0] + binding.floatingChrome.miniPlayerArt.width / 2)
+                putInt(NowPlayingFragment.ARG_ORIGIN_Y, miniArtLoc[1] + binding.floatingChrome.miniPlayerArt.height / 2)
+                putInt(NowPlayingFragment.ARG_ORIGIN_SIZE, binding.floatingChrome.miniPlayerArt.width)
+            }
         }
         supportFragmentManager.beginTransaction()
-            .setCustomAnimations(
-                R.anim.slide_up,
-                R.anim.xperia_timescape_exit,
-                R.anim.xperia_timescape_enter,
-                R.anim.slide_down,
-            )
-            .replace(R.id.main_content_container, fragment, TAG_NOW_PLAYING)
+            .add(R.id.main_content_container, fragment, TAG_NOW_PLAYING)
             .addToBackStack(TAG_NOW_PLAYING)
             .commit()
     }
@@ -211,8 +214,13 @@ class MainActivity : AppCompatActivity() {
         val current = supportFragmentManager.findFragmentById(R.id.main_content_container)
         if (current is EqualizerFragment) return
         supportFragmentManager.beginTransaction()
-            .setCustomAnimations(android.R.anim.fade_in, android.R.anim.fade_out, android.R.anim.fade_in, android.R.anim.fade_out)
-            .replace(R.id.main_content_container, EqualizerFragment(), TAG_EQUALIZER)
+            .setCustomAnimations(
+                R.anim.xperia_timescape_enter,
+                R.anim.xperia_timescape_exit,
+                R.anim.xperia_timescape_enter,
+                R.anim.xperia_timescape_exit,
+            )
+            .add(R.id.main_content_container, EqualizerFragment(), TAG_EQUALIZER)
             .addToBackStack(TAG_EQUALIZER)
             .commit()
     }
@@ -263,8 +271,14 @@ class MainActivity : AppCompatActivity() {
                     chromeController.isSearchExpanded -> chromeController.setSearchExpanded(false)
                     binding.drawerLayout.isDrawerOpen(GravityCompat.START) ->
                         binding.drawerLayout.closeDrawer(GravityCompat.START)
-                    supportFragmentManager.backStackEntryCount > 0 ->
-                        supportFragmentManager.popBackStack()
+                    supportFragmentManager.backStackEntryCount > 0 -> {
+                        val top = supportFragmentManager.findFragmentById(R.id.main_content_container)
+                        if (top is NowPlayingFragment) {
+                            top.triggerShrinkDismiss()
+                        } else {
+                            supportFragmentManager.popBackStack()
+                        }
+                    }
                     libraryFragment.navigateBackFromDrill() -> updateChromeBackMode()
                     else -> {
                         isEnabled = false

@@ -126,12 +126,14 @@
 
                 <ImageButton
                     android:id="@+id/mini_player_play_pause"
-                    android:layout_width="42dp"
-                    android:layout_height="42dp"
+                    android:layout_width="48dp"
+                    android:layout_height="48dp"
                     android:background="?attr/selectableItemBackgroundBorderless"
                     android:contentDescription="@string/action_play_pause"
-                    android:padding="6dp"
+                    android:padding="0dp"
                     android:scaleType="centerInside"
+                    android:scaleX="1.25"
+                    android:scaleY="1.25"
                     android:src="@drawable/mini_play_pause_00001" />
             </LinearLayout>
 

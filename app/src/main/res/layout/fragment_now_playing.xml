@@ -15,6 +15,7 @@
 
     <!-- Lớp phủ tối nhẹ để chữ trắng & SeekBar luôn nổi bật -->
     <View
+        android:id="@+id/now_playing_scrim"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="#660C0E12" />

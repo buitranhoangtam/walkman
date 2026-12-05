@@ -76,6 +76,8 @@ class NowPlayingFragment : Fragment() {
             insets
         }
 
+        runEnterTransitionFromMiniPlayer()
+
         binding.nowPlayingEqBtn.setOnClickListener { onOpenEqualizer?.invoke() }
         binding.nowPlayingQueueBtn.setOnClickListener {
             PlayQueueBottomSheet().show(childFragmentManager, "play_queue")
@@ -116,6 +118,10 @@ class NowPlayingFragment : Fragment() {
         pendingDirection = direction
     }
 
+    fun triggerShrinkDismiss() {
+        dismissWithShrinkToMiniPlayer()
+    }
+
     private fun setupArtworkSwitcher() {
         binding.nowPlayingArtworkSwitcher.setFactory {
             ImageView(requireContext()).apply {
@@ -128,13 +134,53 @@ class NowPlayingFragment : Fragment() {
         }
     }
 
+    private fun runEnterTransitionFromMiniPlayer() {
+        val originX = arguments?.getInt(ARG_ORIGIN_X, -1) ?: -1
+        val originY = arguments?.getInt(ARG_ORIGIN_Y, -1) ?: -1
+        val originSize = arguments?.getInt(ARG_ORIGIN_SIZE, 0) ?: 0
+        if (originX < 0 || originY < 0 || originSize <= 0) return
+
+        binding.nowPlayingBlurBg.alpha = 0f
+        binding.nowPlayingScrim.alpha = 0f
+        binding.nowPlayingFlickContainer.post {
+            if (_binding == null) return@post
+            val loc = IntArray(2)
+            binding.nowPlayingFlickContainer.getLocationInWindow(loc)
+            val targetW = binding.nowPlayingFlickContainer.width.coerceAtLeast(1)
+            val targetH = binding.nowPlayingFlickContainer.height.coerceAtLeast(1)
+            val targetSize = minOf(targetW, targetH).toFloat()
+            val targetCenterX = loc[0] + targetW / 2f
+            val targetCenterY = loc[1] + targetH / 2f
+
+            val startScale = (originSize / targetSize).coerceIn(0.08f, 0.5f)
+            binding.nowPlayingFlickContainer.scaleX = startScale
+            binding.nowPlayingFlickContainer.scaleY = startScale
+            binding.nowPlayingFlickContainer.translationX = originX - targetCenterX
+            binding.nowPlayingFlickContainer.translationY = originY - targetCenterY
+
+            binding.nowPlayingBlurBg.animate().alpha(1f).setDuration(260L).start()
+            binding.nowPlayingScrim.animate().alpha(1f).setDuration(260L).start()
+            binding.nowPlayingFlickContainer.animate()
+                .scaleX(1f)
+                .scaleY(1f)
+                .translationX(0f)
+                .translationY(0f)
+                .setDuration(280L)
+                .setInterpolator(android.view.animation.DecelerateInterpolator(1.6f))
+                .start()
+        }
+    }
+
     private fun setupAlbumFlickAndSwipeDown(controller: PlaybackController) {
         val touchSlop = android.view.ViewConfiguration.get(requireContext()).scaledTouchSlop
-        val dismissThresholdPx = 110f * resources.displayMetrics.density
+        val dismissThresholdPx = 100f * resources.displayMetrics.density
         var downX = 0f
         var downY = 0f
         var isDraggingDown = false
         var isDismissing = false
+        var dragTargetCenterX = 0f
+        var dragTargetCenterY = 0f
+        var dragTargetSize = 1f
 
         val flickDetector = GestureDetector(requireContext(), object : GestureDetector.SimpleOnGestureListener() {
             override fun onDown(e: MotionEvent): Boolean = true
@@ -157,9 +203,9 @@ class NowPlayingFragment : Fragment() {
                     }
                     return true
                 }
-                if (dy > 110f && abs(dy) > abs(dx) && velocityY > 650f && !isDismissing) {
+                if (dy > 90f && abs(dy) > abs(dx) && velocityY > 550f && !isDismissing) {
                     isDismissing = true
-                    dismissWithSlideDown()
+                    dismissWithShrinkToMiniPlayer()
                     return true
                 }
                 return false
@@ -174,32 +220,67 @@ class NowPlayingFragment : Fragment() {
                     downX = event.rawX
                     downY = event.rawY
                     isDraggingDown = false
+                    val loc = IntArray(2)
+                    binding.nowPlayingFlickContainer.getLocationInWindow(loc)
+                    val w = binding.nowPlayingFlickContainer.width.coerceAtLeast(1)
+                    val h = binding.nowPlayingFlickContainer.height.coerceAtLeast(1)
+                    dragTargetSize = minOf(w, h).toFloat()
+                    dragTargetCenterX = loc[0] + w / 2f
+                    dragTargetCenterY = loc[1] + h / 2f
                 }
                 MotionEvent.ACTION_MOVE -> {
                     val dx = event.rawX - downX
                     val dy = event.rawY - downY
-                    if (!isDraggingDown && dy > touchSlop && dy > abs(dx) * 1.2f) {
+                    if (!isDraggingDown && dy > touchSlop && dy > abs(dx) * 1.15f) {
                         isDraggingDown = true
                         view.parent?.requestDisallowInterceptTouchEvent(true)
                     }
                     if (isDraggingDown) {
                         val clampedY = dy.coerceAtLeast(0f)
-                        binding.nowPlayingRoot.translationY = clampedY
-                        binding.nowPlayingRoot.alpha = (1f - (clampedY / 1200f)).coerceIn(0.45f, 1f)
+                        val progress = (clampedY / (420f * resources.displayMetrics.density)).coerceIn(0f, 1f)
+                        val originX = arguments?.getInt(ARG_ORIGIN_X, -1) ?: -1
+                        val originY = arguments?.getInt(ARG_ORIGIN_Y, -1) ?: -1
+                        val originSize = arguments?.getInt(ARG_ORIGIN_SIZE, 0) ?: 0
+
+                        if (originX >= 0 && originY >= 0 && originSize > 0) {
+                            val endScale = (originSize / dragTargetSize).coerceIn(0.08f, 0.5f)
+                            val curScale = 1f - (1f - endScale) * progress
+                            binding.nowPlayingFlickContainer.scaleX = curScale
+                            binding.nowPlayingFlickContainer.scaleY = curScale
+                            binding.nowPlayingFlickContainer.translationX = (originX - dragTargetCenterX) * progress
+                            binding.nowPlayingFlickContainer.translationY = (originY - dragTargetCenterY) * progress
+                        } else {
+                            binding.nowPlayingFlickContainer.translationY = clampedY
+                            val s = 1f - 0.55f * progress
+                            binding.nowPlayingFlickContainer.scaleX = s
+                            binding.nowPlayingFlickContainer.scaleY = s
+                        }
+
+                        val bgAlpha = (1f - progress * 0.9f).coerceIn(0.05f, 1f)
+                        binding.nowPlayingBlurBg.alpha = bgAlpha
+                        binding.nowPlayingScrim.alpha = bgAlpha
+                        binding.nowPlayingTitle.alpha = bgAlpha
+                        binding.nowPlayingArtist.alpha = bgAlpha
+                        binding.nowPlayingAlbum.alpha = bgAlpha
+                        binding.nowPlayingSeekbar.alpha = bgAlpha
                     }
                 }
                 MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                     if (isDraggingDown) {
-                        val currentY = binding.nowPlayingRoot.translationY
-                        if (currentY > dismissThresholdPx) {
+                        val movedY = (event.rawY - downY).coerceAtLeast(0f)
+                        if (movedY > dismissThresholdPx) {
                             isDismissing = true
-                            dismissWithSlideDown()
+                            dismissWithShrinkToMiniPlayer()
                         } else {
-                            binding.nowPlayingRoot.animate()
-                                .translationY(0f)
-                                .alpha(1f)
-                                .setDuration(180L)
-                                .start()
+                            binding.nowPlayingFlickContainer.animate()
+                                .scaleX(1f).scaleY(1f).translationX(0f).translationY(0f)
+                                .setDuration(180L).start()
+                            binding.nowPlayingBlurBg.animate().alpha(1f).setDuration(180L).start()
+                            binding.nowPlayingScrim.animate().alpha(1f).setDuration(180L).start()
+                            binding.nowPlayingTitle.animate().alpha(1f).setDuration(180L).start()
+                            binding.nowPlayingArtist.animate().alpha(1f).setDuration(180L).start()
+                            binding.nowPlayingAlbum.animate().alpha(1f).setDuration(180L).start()
+                            binding.nowPlayingSeekbar.animate().alpha(1f).setDuration(180L).start()
                         }
                         isDraggingDown = false
                     }
@@ -212,18 +293,53 @@ class NowPlayingFragment : Fragment() {
         binding.nowPlayingFlickContainer.setOnTouchListener(touchHandler)
     }
 
-    private fun dismissWithSlideDown() {
-        val h = binding.nowPlayingRoot.height.takeIf { it > 0 }?.toFloat() ?: 1800f
-        binding.nowPlayingRoot.animate()
-            .translationY(h)
-            .alpha(0.3f)
-            .setDuration(200L)
-            .withEndAction {
-                if (isAdded && !parentFragmentManager.isStateSaved) {
-                    parentFragmentManager.popBackStack()
-                }
+    private fun dismissWithShrinkToMiniPlayer() {
+        val originX = arguments?.getInt(ARG_ORIGIN_X, -1) ?: -1
+        val originY = arguments?.getInt(ARG_ORIGIN_Y, -1) ?: -1
+        val originSize = arguments?.getInt(ARG_ORIGIN_SIZE, 0) ?: 0
+
+        val loc = IntArray(2)
+        binding.nowPlayingFlickContainer.getLocationInWindow(loc)
+        val w = binding.nowPlayingFlickContainer.width.coerceAtLeast(1)
+        val h = binding.nowPlayingFlickContainer.height.coerceAtLeast(1)
+        val targetSize = minOf(w, h).toFloat()
+        val curCenterX = loc[0] + w / 2f - binding.nowPlayingFlickContainer.translationX
+        val curCenterY = loc[1] + h / 2f - binding.nowPlayingFlickContainer.translationY
+
+        binding.nowPlayingBlurBg.animate().alpha(0f).setDuration(200L).start()
+        binding.nowPlayingScrim.animate().alpha(0f).setDuration(200L).start()
+        binding.nowPlayingTitle.animate().alpha(0f).setDuration(150L).start()
+        binding.nowPlayingArtist.animate().alpha(0f).setDuration(150L).start()
+        binding.nowPlayingAlbum.animate().alpha(0f).setDuration(150L).start()
+        binding.nowPlayingSeekbar.animate().alpha(0f).setDuration(150L).start()
+
+        val artAnim = binding.nowPlayingFlickContainer.animate()
+            .setDuration(220L)
+            .setInterpolator(android.view.animation.AccelerateDecelerateInterpolator())
+
+        if (originX >= 0 && originY >= 0 && originSize > 0) {
+            val endScale = (originSize / targetSize).coerceIn(0.08f, 0.5f)
+            artAnim.scaleX(endScale)
+                .scaleY(endScale)
+                .translationX(originX - curCenterX)
+                .translationY(originY - curCenterY)
+        } else {
+            artAnim.scaleX(0.15f)
+                .scaleY(0.15f)
+                .translationY(binding.nowPlayingRoot.height.toFloat() * 0.45f)
+        }
+
+        artAnim.withEndAction {
+            if (isAdded && !parentFragmentManager.isStateSaved) {
+                parentFragmentManager.popBackStack()
             }
-            .start()
+        }.start()
+    }
+
+    companion object {
+        const val ARG_ORIGIN_X = "arg_origin_x"
+        const val ARG_ORIGIN_Y = "arg_origin_y"
+        const val ARG_ORIGIN_SIZE = "arg_origin_size"
     }
 
     private fun updateFavoriteIcon(isFavorite: Boolean) {

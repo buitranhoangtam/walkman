@@ -9,6 +9,6 @@
         <item name="android:windowLightNavigationBar">false</item>
         <item name="colorPrimary">@color/walkman_accent_cyan</item>
         <item name="colorSurface">@color/walkman_surface_card</item>
-        <item name="android:fontFamily">@font/sf</item>
+        <item name="android:fontFamily">sans-serif</item>
     </style>
 </resources>

@@ -13,20 +13,20 @@ import kotlin.math.abs
 object SquareGawArtworkHelper {
 
     /**
-     * Tạo ảnh bìa vuông chuẩn GAW với nền gradient chéo 6 màu Sony
-     * và 2 chữ cái xếp lớp nghiêng -11 độ (giống ảnh mẫu).
+     * Tạo ảnh bìa vuông chuẩn GAW với nền gradient chéo 6 màu Sony,
+     * 2 chữ cái lớn tràn mép (1.42x), nét dày bo tròn và nghiêng -11 độ.
      */
     fun generateSquareArtwork(label: String, sizePx: Int): Bitmap {
-        val safeSize = sizePx.coerceAtLeast(256)
+        val safeSize = sizePx.coerceAtLeast(384)
         val bmp = Bitmap.createBitmap(safeSize, safeSize, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
 
         val colors = XperiaAvatarArtworkHelper.COLORS
         val hash = abs(label.ifBlank { "W" }.hashCode())
         val baseColor = colors[hash % colors.size]
-        val darkColor = darken(baseColor, 0.72f)
+        val darkColor = darken(baseColor, 0.78f)
 
-        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply {
             shader = LinearGradient(
                 0f,
                 0f,
@@ -40,11 +40,15 @@ object SquareGawArtworkHelper {
         canvas.drawRect(0f, 0f, safeSize.toFloat(), safeSize.toFloat(), bgPaint)
 
         val letters = extractTwoLetters(label)
+        val fontSize = safeSize * 1.38f
         val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             typeface = Typeface.create(Typeface.SANS_SERIF, Typeface.BOLD)
             textAlign = Paint.Align.CENTER
-            color = Color.argb(68, 255, 255, 255)
-            textSize = safeSize * 0.92f
+            textSize = fontSize
+            style = Paint.Style.FILL_AND_STROKE
+            strokeWidth = fontSize * 0.04f
+            strokeJoin = Paint.Join.ROUND
+            strokeCap = Paint.Cap.ROUND
         }
 
         // Xoay canvas -11 độ quanh tâm để chữ cái có độ nghiêng chuẩn 10-12 độ
@@ -53,11 +57,12 @@ object SquareGawArtworkHelper {
         val yOffset = (textPaint.descent() + textPaint.ascent()) / 2f
 
         // Chữ thứ 2 (lớp nền lớn lệch phải dưới)
-        canvas.drawText(letters[1].toString(), safeSize * 0.64f, safeSize * 0.62f - yOffset, textPaint)
+        textPaint.color = Color.argb(46, 255, 255, 255)
+        canvas.drawText(letters[1].toString(), safeSize * 0.66f, safeSize * 0.60f - yOffset, textPaint)
 
         // Chữ thứ 1 (lớp trên sáng hơn nhẹ, lệch trái)
-        textPaint.color = Color.argb(88, 255, 255, 255)
-        canvas.drawText(letters[0].toString(), safeSize * 0.36f, safeSize * 0.50f - yOffset, textPaint)
+        textPaint.color = Color.argb(64, 255, 255, 255)
+        canvas.drawText(letters[0].toString(), safeSize * 0.34f, safeSize * 0.48f - yOffset, textPaint)
         canvas.restore()
 
         return bmp
