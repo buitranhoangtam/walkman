@@ -81,10 +81,14 @@ class NearbyPlayingActivity : AppCompatActivity() {
 
         when (state.role) {
             NearbyRole.IDLE -> {
+                binding.nearbyModeControllerBtn.setBackgroundResource(R.drawable.bg_xperia_sheet_card)
+                binding.nearbyModeSpeakerBtn.setBackgroundResource(R.drawable.bg_xperia_sheet_card)
                 binding.nearbySpeakerPanel.visibility = View.GONE
                 binding.nearbyControllerPanel.visibility = View.GONE
             }
             NearbyRole.SPEAKER -> {
+                binding.nearbyModeControllerBtn.setBackgroundResource(R.drawable.bg_xperia_sheet_card)
+                binding.nearbyModeSpeakerBtn.setBackgroundResource(R.drawable.bg_xperia_card_active)
                 binding.nearbySpeakerPanel.visibility = View.VISIBLE
                 binding.nearbyControllerPanel.visibility = View.GONE
                 binding.nearbySpeakerPin.text = state.pinCode
@@ -114,6 +118,8 @@ class NearbyPlayingActivity : AppCompatActivity() {
                 }
             }
             NearbyRole.CONTROLLER -> {
+                binding.nearbyModeControllerBtn.setBackgroundResource(R.drawable.bg_xperia_card_active)
+                binding.nearbyModeSpeakerBtn.setBackgroundResource(R.drawable.bg_xperia_sheet_card)
                 binding.nearbySpeakerPanel.visibility = View.GONE
                 binding.nearbyControllerPanel.visibility = View.VISIBLE
                 deviceAdapter.submit(state.discoveredDevices)

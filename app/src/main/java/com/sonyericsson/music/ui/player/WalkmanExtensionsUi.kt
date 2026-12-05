@@ -40,11 +40,23 @@ object WalkmanExtensionsUi {
         onMetadataUpdated: (() -> Unit)? = null,
     ) {
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_walkman_extensions, null)
+        val headerArt = view.findViewById<ImageView>(R.id.ext_header_art)
+        val headerTitle = view.findViewById<TextView>(R.id.ext_header_title)
+        val headerSub = view.findViewById<TextView>(R.id.ext_header_subtitle)
+
+        headerArt.clipToOutline = true
+        headerArt.load(track.artworkUri) {
+            placeholder(R.drawable.ic_walkman_launcher)
+            error(R.drawable.ic_walkman_launcher)
+        }
+        headerTitle.text = track.title
+        val cleanArtist = track.artist.takeUnless { WalkmanExtensionsRepository.isPlaceholderArtist(it) }
+        headerSub.text = cleanArtist ?: "Cloud / Local Track"
+
         val dialog = AlertDialog.Builder(context)
-            .setTitle("${track.title} · ${track.artist}")
             .setView(view)
-            .setNegativeButton(android.R.string.cancel, null)
             .create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
         view.findViewById<View>(R.id.ext_item_lyrics).setOnClickListener {
             dialog.dismiss()
@@ -61,6 +73,9 @@ object WalkmanExtensionsUi {
         view.findViewById<View>(R.id.ext_item_download_info).setOnClickListener {
             dialog.dismiss()
             showDownloadMusicInfoDialog(context, track, onMetadataUpdated)
+        }
+        view.findViewById<View>(R.id.ext_close_btn).setOnClickListener {
+            dialog.dismiss()
         }
 
         dialog.show()
@@ -101,7 +116,7 @@ object WalkmanExtensionsUi {
 
     fun showWikipediaDialog(context: Context, track: Track) {
         val artist = track.artist.trim()
-        if (artist.isEmpty() || artist.equals("Unknown Artist", true)) {
+        if (WalkmanExtensionsRepository.isPlaceholderArtist(artist)) {
             Toast.makeText(context, "No artist name available for this track", Toast.LENGTH_SHORT).show()
             return
         }
@@ -167,7 +182,7 @@ object WalkmanExtensionsUi {
 
         titleEdit.setText(track.title)
         artistEdit.setText(
-            if (track.artist.equals("Unknown Artist", true)) "" else track.artist
+            if (WalkmanExtensionsRepository.isPlaceholderArtist(track.artist)) "" else track.artist
         )
 
         var dialog: AlertDialog? = null
@@ -282,7 +297,9 @@ object WalkmanExtensionsUi {
     }
 
     private fun buildQuery(artist: String, title: String): String {
-        val cleanArtist = artist.trim().takeUnless { it.equals("Unknown Artist", true) }.orEmpty()
+        val cleanArtist = artist.trim()
+            .takeUnless { WalkmanExtensionsRepository.isPlaceholderArtist(it) }
+            .orEmpty()
         return listOf(cleanArtist, title.trim()).filter { it.isNotEmpty() }.joinToString(" ")
     }
 

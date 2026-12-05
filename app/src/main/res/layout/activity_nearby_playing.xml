@@ -53,49 +53,126 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:orientation="vertical"
-            android:padding="16dp">
+            android:paddingStart="16dp"
+            android:paddingTop="4dp"
+            android:paddingEnd="16dp"
+            android:paddingBottom="24dp">
 
+            <!-- Sony Walkman Nearby Playing Banner -->
+            <ImageView
+                android:id="@+id/nearby_banner_image"
+                android:layout_width="match_parent"
+                android:layout_height="196dp"
+                android:background="@drawable/bg_rounded_16"
+                android:clipToOutline="true"
+                android:contentDescription="@string/section_nearby"
+                android:scaleType="centerCrop"
+                android:src="@drawable/banner_nearby_playing" />
+
+            <!-- Status pill -->
             <TextView
                 android:id="@+id/nearby_status_text"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:background="#1AFFFFFF"
-                android:padding="14dp"
+                android:layout_marginTop="12dp"
+                android:background="@drawable/bg_xperia_sheet_card"
+                android:paddingStart="14dp"
+                android:paddingTop="11dp"
+                android:paddingEnd="14dp"
+                android:paddingBottom="11dp"
                 android:text="Select a mode on both phones connected to the same Wi-Fi."
                 android:textColor="@color/walkman_text_primary"
-                android:textSize="14sp" />
+                android:textSize="13sp" />
 
-            <!-- Mode buttons -->
+            <!-- Mode cards (Controller / Speaker) -->
             <LinearLayout
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
+                android:layout_marginTop="12dp"
                 android:orientation="horizontal">
 
-                <Button
+                <LinearLayout
                     android:id="@+id/nearby_mode_controller_btn"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
-                    android:text="Controller (A)" />
+                    android:background="@drawable/bg_xperia_sheet_card"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:orientation="vertical"
+                    android:padding="14dp">
 
-                <Button
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_nearby_playing"
+                        android:tint="@color/walkman_accent_cyan" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="Controller"
+                        android:textColor="@color/walkman_text_primary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Pick songs here, play on another phone"
+                        android:textColor="@color/walkman_text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
+
+                <LinearLayout
                     android:id="@+id/nearby_mode_speaker_btn"
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
                     android:layout_marginStart="6dp"
                     android:layout_weight="1"
-                    android:text="Speaker (B)" />
+                    android:background="@drawable/bg_xperia_sheet_card"
+                    android:clickable="true"
+                    android:focusable="true"
+                    android:orientation="vertical"
+                    android:padding="14dp">
+
+                    <ImageView
+                        android:layout_width="24dp"
+                        android:layout_height="24dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_music_note"
+                        android:tint="@color/walkman_accent_cyan" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="10dp"
+                        android:text="Speaker"
+                        android:textColor="@color/walkman_text_primary"
+                        android:textSize="15sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="2dp"
+                        android:text="Receive playback &amp; save songs offline"
+                        android:textColor="@color/walkman_text_secondary"
+                        android:textSize="12sp" />
+                </LinearLayout>
             </LinearLayout>
 
-            <!-- Speaker (Phone B) section -->
+            <!-- Speaker section -->
             <LinearLayout
                 android:id="@+id/nearby_speaker_panel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
-                android:background="#14FFFFFF"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_xperia_sheet_card"
                 android:orientation="vertical"
                 android:padding="16dp"
                 android:visibility="gone">
@@ -135,7 +212,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="16dp"
-                    android:background="#20FFFFFF"
+                    android:background="@drawable/bg_xperia_sheet_card"
                     android:orientation="vertical"
                     android:padding="12dp"
                     android:visibility="gone">
@@ -192,13 +269,13 @@
                 </LinearLayout>
             </LinearLayout>
 
-            <!-- Controller (Phone A) section -->
+            <!-- Controller section -->
             <LinearLayout
                 android:id="@+id/nearby_controller_panel"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
-                android:background="#14FFFFFF"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_xperia_sheet_card"
                 android:orientation="vertical"
                 android:padding="16dp"
                 android:visibility="gone">
@@ -247,10 +324,57 @@
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:gravity="center"
-                    android:paddingTop="16dp"
-                    android:paddingBottom="12dp"
-                    android:text="No speakers found yet. Open Walkman → Nearby Playing → Speaker (B) on the other phone."
+                    android:paddingTop="14dp"
+                    android:paddingBottom="10dp"
+                    android:text="No speakers found yet. Open Walkman → Nearby Playing™ → Speaker on the other phone."
                     android:textColor="@color/walkman_text_secondary"
+                    android:textSize="13sp" />
+            </LinearLayout>
+
+            <!-- Instruction card -->
+            <LinearLayout
+                android:id="@+id/nearby_instruction_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:background="@drawable/bg_xperia_sheet_card"
+                android:orientation="vertical"
+                android:padding="16dp">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:letterSpacing="0.06"
+                    android:text="HOW NEARBY PLAYING WORKS"
+                    android:textColor="@color/walkman_accent_cyan"
+                    android:textSize="11sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:lineSpacingExtra="3dp"
+                    android:text="1. Connect both phones to the same Wi-Fi network or mobile hotspot."
+                    android:textColor="@color/walkman_text_primary"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:lineSpacingExtra="3dp"
+                    android:text="2. On the playback phone, tap Speaker to generate a 6-digit pairing PIN."
+                    android:textColor="@color/walkman_text_primary"
+                    android:textSize="13sp" />
+
+                <TextView
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:lineSpacingExtra="3dp"
+                    android:text="3. On your phone, tap Controller, pick the speaker and enter the PIN. Every song you play streams straight to the speaker phone, where it can also be downloaded offline."
+                    android:textColor="@color/walkman_text_primary"
                     android:textSize="13sp" />
             </LinearLayout>
         </LinearLayout>

@@ -42,13 +42,30 @@ object WalkmanExtensionsRepository {
     private const val TIMEOUT_MS = 10_000
     private const val USER_AGENT = "WalkmanReborn/1.0 (com.sonyericsson.walkman)"
 
+    fun isPlaceholderArtist(artist: String?): Boolean {
+        val v = artist?.trim().orEmpty()
+        return v.isEmpty() ||
+            v.equals("Unknown Artist", true) ||
+            v.equals("Google Drive", true) ||
+            v.equals("<unknown>", true)
+    }
+
+    fun isPlaceholderAlbum(album: String?): Boolean {
+        val v = album?.trim().orEmpty()
+        return v.isEmpty() ||
+            v.equals("Unknown Album", true) ||
+            v.equals("Google Drive", true) ||
+            v.equals("Nearby Playing", true)
+    }
+
     suspend fun searchMusicInfo(titleQuery: String, artistQuery: String): List<MusicInfoResult> =
         withContext(Dispatchers.IO) {
-            val combined = listOf(artistQuery, titleQuery)
-                .map { it.trim() }
-                .filter { it.isNotEmpty() && !it.equals("Unknown Artist", true) && !it.equals("Unknown Track", true) }
+            val cleanTitle = titleQuery.trim().takeUnless { it.equals("Unknown Track", true) }.orEmpty()
+            val cleanArtist = artistQuery.trim().takeUnless { isPlaceholderArtist(it) }.orEmpty()
+            val combined = listOf(cleanArtist, cleanTitle)
+                .filter { it.isNotEmpty() }
                 .joinToString(" ")
-                .ifBlank { titleQuery.trim() }
+                .ifBlank { cleanTitle }
             if (combined.isBlank()) return@withContext emptyList()
 
             val itunes = searchItunes(combined)
@@ -57,7 +74,7 @@ object WalkmanExtensionsRepository {
                 .distinctBy { "${it.title.lowercase()}|${it.artist.lowercase()}|${it.album.lowercase()}" }
             if (merged.isNotEmpty()) return@withContext merged
 
-            searchMusicBrainz(titleQuery.trim(), artistQuery.trim())
+            searchMusicBrainz(cleanTitle, cleanArtist)
         }
 
     private fun searchDeezer(term: String): List<MusicInfoResult> = runCatching {
@@ -205,14 +222,14 @@ object WalkmanExtensionsRepository {
         durationMs: Long,
     ): LyricsResult? = withContext(Dispatchers.IO) {
         val cleanTitle = title.trim()
-        val cleanArtist = artist.trim().takeUnless { it.equals("Unknown Artist", true) }.orEmpty()
+        val cleanArtist = artist.trim().takeUnless { isPlaceholderArtist(it) }.orEmpty()
         if (cleanTitle.isEmpty()) return@withContext null
 
         val exact = runCatching {
             val params = buildString {
                 append("track_name=").append(encode(cleanTitle))
                 if (cleanArtist.isNotEmpty()) append("&artist_name=").append(encode(cleanArtist))
-                if (album.isNotBlank() && !album.equals("Unknown Album", true)) {
+                if (!isPlaceholderAlbum(album)) {
                     append("&album_name=").append(encode(album.trim()))
                 }
                 if (durationMs > 1000L) append("&duration=").append(durationMs / 1000L)
@@ -249,7 +266,7 @@ object WalkmanExtensionsRepository {
 
     suspend fun fetchArtistSummary(artist: String): WikiSummaryResult? = withContext(Dispatchers.IO) {
         val cleanArtist = artist.trim()
-        if (cleanArtist.isEmpty() || cleanArtist.equals("Unknown Artist", true)) return@withContext null
+        if (isPlaceholderArtist(cleanArtist)) return@withContext null
         runCatching {
             val slug = encode(cleanArtist.replace(' ', '_'))
             val body = httpGet("https://en.wikipedia.org/api/rest_v1/page/summary/$slug")
