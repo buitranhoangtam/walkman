@@ -174,8 +174,10 @@ class NowPlayingFragment : Fragment() {
     }
 
     private fun setupAlbumFlickAndSwipeDown(controller: PlaybackController) {
+        val density = resources.displayMetrics.density
         val touchSlop = android.view.ViewConfiguration.get(requireContext()).scaledTouchSlop
-        val dismissThresholdPx = 100f * resources.displayMetrics.density
+        val dismissThresholdPx = 100f * density
+        val flickMinDxPx = 72f * density
         var downX = 0f
         var downY = 0f
         var isDraggingDown = false
@@ -193,9 +195,10 @@ class NowPlayingFragment : Fragment() {
                 velocityX: Float,
                 velocityY: Float,
             ): Boolean {
+                if (isDraggingDown || isDismissing) return false
                 val dx = e2.x - (e1?.x ?: e2.x)
                 val dy = e2.y - (e1?.y ?: e2.y)
-                if (abs(dx) > abs(dy) && abs(dx) > 80f && abs(velocityX) > 220f) {
+                if (abs(dx) > abs(dy) * 1.8f && abs(dx) > flickMinDxPx && abs(velocityX) > 450f) {
                     if (dx < 0) {
                         pendingDirection = 1
                         controller.next()
@@ -205,18 +208,15 @@ class NowPlayingFragment : Fragment() {
                     }
                     return true
                 }
-                if (dy > 90f && abs(dy) > abs(dx) && velocityY > 550f && !isDismissing) {
-                    isDismissing = true
-                    dismissWithShrinkToMiniPlayer()
-                    return true
-                }
                 return false
             }
         })
 
-        val touchHandler = View.OnTouchListener { view, event ->
+        fun createTouchHandler(allowHorizontalFlick: Boolean) = View.OnTouchListener { view, event ->
             if (isDismissing) return@OnTouchListener true
-            flickDetector.onTouchEvent(event)
+            if (allowHorizontalFlick) {
+                flickDetector.onTouchEvent(event)
+            }
             when (event.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     downX = event.rawX
@@ -239,7 +239,7 @@ class NowPlayingFragment : Fragment() {
                     }
                     if (isDraggingDown) {
                         val clampedY = dy.coerceAtLeast(0f)
-                        val progress = (clampedY / (420f * resources.displayMetrics.density)).coerceIn(0f, 1f)
+                        val progress = (clampedY / (420f * density)).coerceIn(0f, 1f)
                         val originX = arguments?.getInt(ARG_ORIGIN_X, -1) ?: -1
                         val originY = arguments?.getInt(ARG_ORIGIN_Y, -1) ?: -1
                         val originSize = arguments?.getInt(ARG_ORIGIN_SIZE, 0) ?: 0
@@ -293,8 +293,8 @@ class NowPlayingFragment : Fragment() {
             true
         }
 
-        binding.nowPlayingRoot.setOnTouchListener(touchHandler)
-        binding.nowPlayingFlickContainer.setOnTouchListener(touchHandler)
+        binding.nowPlayingRoot.setOnTouchListener(createTouchHandler(allowHorizontalFlick = false))
+        binding.nowPlayingFlickContainer.setOnTouchListener(createTouchHandler(allowHorizontalFlick = true))
     }
 
     private fun dismissWithShrinkToMiniPlayer() {
