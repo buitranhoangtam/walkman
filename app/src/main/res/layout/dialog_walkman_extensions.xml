@@ -33,7 +33,7 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:letterSpacing="0.08"
-                android:text="WALKMAN INFINITE"
+                android:text="WALKMAN™ INFINITE"
                 android:textColor="@color/walkman_accent_cyan"
                 android:textSize="10sp"
                 android:textStyle="bold" />
@@ -58,6 +58,55 @@
                 android:textColor="#9AA3B0"
                 android:textSize="12sp" />
         </LinearLayout>
+    </LinearLayout>
+
+    <LinearLayout
+        android:id="@+id/ext_item_trackid"
+        android:layout_width="match_parent"
+        android:layout_height="58dp"
+        android:layout_marginBottom="8dp"
+        android:background="@drawable/bg_xperia_sheet_card"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="14dp">
+
+        <ImageView
+            android:layout_width="32dp"
+            android:layout_height="32dp"
+            android:contentDescription="@null"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_trackid_sony" />
+
+        <LinearLayout
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="14dp"
+            android:layout_weight="1"
+            android:orientation="vertical">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="TrackID™"
+                android:textColor="@android:color/white"
+                android:textSize="15sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="Identify playing song &amp; auto-update info"
+                android:textColor="#9AA3B0"
+                android:textSize="12sp" />
+        </LinearLayout>
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="›"
+            android:textColor="#80FFFFFF"
+            android:textSize="20sp" />
     </LinearLayout>
 
     <LinearLayout
@@ -88,7 +137,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Lyrics on Google"
+                android:text="LyricID™"
                 android:textColor="@android:color/white"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -96,7 +145,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Fetch lyrics or search on Google"
+                android:text="Fetch synced lyrics or search via Google"
                 android:textColor="#9AA3B0"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -137,7 +186,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Artist info on Wikipedia"
+                android:text="ArtistBio™"
                 android:textColor="@android:color/white"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -145,7 +194,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Read artist biography and discography"
+                android:text="Read artist biography on Wikipedia"
                 android:textColor="#9AA3B0"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -186,7 +235,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Search on YouTube"
+                android:text="ThrowVideo™"
                 android:textColor="@android:color/white"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -194,7 +243,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Find music videos and live performances"
+                android:text="Watch music videos &amp; live performances"
                 android:textColor="#9AA3B0"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -234,7 +283,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Download music info"
+                android:text="MusicID™"
                 android:textColor="@android:color/white"
                 android:textSize="15sp"
                 android:textStyle="bold" />
@@ -242,7 +291,7 @@
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:text="Search track metadata and album art online"
+                android:text="Match track metadata &amp; HD album art"
                 android:textColor="#9AA3B0"
                 android:textSize="12sp" />
         </LinearLayout>

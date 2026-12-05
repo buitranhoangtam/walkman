@@ -37,6 +37,7 @@ object WalkmanExtensionsUi {
     fun showExtensionsMenu(
         context: Context,
         track: Track,
+        onIdentifyWithTrackId: (() -> Unit)? = null,
         onMetadataUpdated: (() -> Unit)? = null,
     ) {
         val view = LayoutInflater.from(context).inflate(R.layout.dialog_walkman_extensions, null)
@@ -57,6 +58,17 @@ object WalkmanExtensionsUi {
             .setView(view)
             .create()
         dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        val trackIdRow = view.findViewById<View>(R.id.ext_item_trackid)
+        if (onIdentifyWithTrackId != null) {
+            trackIdRow.visibility = View.VISIBLE
+            trackIdRow.setOnClickListener {
+                dialog.dismiss()
+                onIdentifyWithTrackId()
+            }
+        } else {
+            trackIdRow.visibility = View.GONE
+        }
 
         view.findViewById<View>(R.id.ext_item_lyrics).setOnClickListener {
             dialog.dismiss()
@@ -79,6 +91,45 @@ object WalkmanExtensionsUi {
         }
 
         dialog.show()
+    }
+
+    fun applyExternalTrackIdResult(
+        context: Context,
+        track: Track,
+        title: String,
+        artist: String,
+        album: String,
+        artworkUrl: String?,
+        onMetadataUpdated: (() -> Unit)? = null,
+    ) {
+        val cleanTitle = title.trim().ifEmpty { track.title }
+        val cleanArtist = artist.trim().ifEmpty { track.artist }
+        val cleanAlbum = album.trim().ifEmpty { track.album }
+        val app = context.applicationContext as WalkmanApp
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
+        scope.launch {
+            val localArtPath = WalkmanExtensionsRepository.downloadArtworkToInternal(
+                context = app,
+                trackId = track.id,
+                imageUrl = artworkUrl,
+            )
+            val override = TrackMetadataOverride(
+                trackId = track.id,
+                title = cleanTitle,
+                artist = cleanArtist,
+                album = cleanAlbum,
+                artworkFilePath = localArtPath,
+            )
+            app.preferences.saveTrackOverride(override)
+            val updatedTrack = app.preferences.applyTrackOverride(track)
+            app.playbackController.updateTrackMetadata(updatedTrack)
+            onMetadataUpdated?.invoke()
+            Toast.makeText(
+                context,
+                "TrackID™ updated: $cleanTitle — $cleanArtist",
+                Toast.LENGTH_SHORT
+            ).show()
+        }
     }
 
     fun showLyricsDialog(context: Context, track: Track) {

@@ -1,5 +1,8 @@
 package com.sonyericsson.music.ui.player
 
+import android.app.Activity
+import android.content.ActivityNotFoundException
+import android.content.Intent
 import android.graphics.Bitmap
 import android.graphics.RenderEffect
 import android.graphics.Shader
@@ -13,6 +16,8 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
 import android.widget.SeekBar
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
@@ -51,6 +56,31 @@ class NowPlayingFragment : Fragment() {
     private var isUserDraggingPager = false
     private var isProgrammaticPageChange = false
     private lateinit var artworkAdapter: ArtworkPagerAdapter
+    private var pendingTrackIdTarget: Track? = null
+
+    private val trackIdLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val target = pendingTrackIdTarget
+        pendingTrackIdTarget = null
+        if (result.resultCode == Activity.RESULT_OK && target != null && isAdded) {
+            val data = result.data ?: return@registerForActivityResult
+            val title = data.getStringExtra("title").orEmpty()
+            val artist = data.getStringExtra("artist").orEmpty()
+            val album = data.getStringExtra("album").orEmpty()
+            val artworkUrl = data.getStringExtra("artworkUrl")
+            if (title.isNotBlank()) {
+                WalkmanExtensionsUi.applyExternalTrackIdResult(
+                    context = requireContext(),
+                    track = target,
+                    title = title,
+                    artist = artist,
+                    album = album,
+                    artworkUrl = artworkUrl,
+                )
+            }
+        }
+    }
 
     var onOpenEqualizer: (() -> Unit)? = null
     var onOpenVisualizer: (() -> Unit)? = null
@@ -92,7 +122,29 @@ class NowPlayingFragment : Fragment() {
         binding.nowPlayingEqBtn.setOnClickListener { onOpenEqualizer?.invoke() }
         binding.nowPlayingInfiniteBtn.setOnClickListener {
             val currentTrack = controller.state.value.currentTrack ?: return@setOnClickListener
-            WalkmanExtensionsUi.showExtensionsMenu(requireContext(), currentTrack)
+            WalkmanExtensionsUi.showExtensionsMenu(
+                context = requireContext(),
+                track = currentTrack,
+                onIdentifyWithTrackId = {
+                    if (!controller.state.value.isPlaying) {
+                        controller.togglePlayPauseLocalOnly()
+                    }
+                    pendingTrackIdTarget = currentTrack
+                    val intent = Intent("com.sonyericsson.trackid.ACTION_IDENTIFY_FOR_WALKMAN").apply {
+                        setPackage("com.sonyericsson.trackid")
+                    }
+                    try {
+                        trackIdLauncher.launch(intent)
+                    } catch (_: ActivityNotFoundException) {
+                        pendingTrackIdTarget = null
+                        Toast.makeText(
+                            requireContext(),
+                            "TrackID™ app is not installed or needs update",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                },
+            )
         }
         binding.nowPlayingQueueBtn.setOnClickListener {
             PlayQueueBottomSheet().show(childFragmentManager, "play_queue")
