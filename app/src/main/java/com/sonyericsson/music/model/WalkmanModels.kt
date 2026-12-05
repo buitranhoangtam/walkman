@@ -6,6 +6,7 @@ import kotlinx.serialization.Serializable
 enum class TrackSource {
     LOCAL,
     GOOGLE_DRIVE,
+    YOUTUBE,
 }
 
 data class Track(

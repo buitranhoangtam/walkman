@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string-array name="setting_artwork_style_entries">
+        <item>Classic</item>
+        <item>New</item>
+        <item>Rounded card</item>
+    </string-array>
+    <string-array name="setting_artwork_style_values">
+        <item>classic</item>
+        <item>new</item>
+        <item>rounded_card</item>
+    </string-array>
+    <string-array name="setting_now_playing_card_entries">
+        <item>Pill only</item>
+        <item>Glass card + Pill</item>
+        <item>Unified glass card</item>
+    </string-array>
+    <string-array name="setting_now_playing_card_values">
+        <item>none</item>
+        <item>card_pill</item>
+        <item>unified</item>
+    </string-array>
+</resources>

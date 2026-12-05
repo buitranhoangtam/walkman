@@ -50,6 +50,24 @@
             android:summary="@string/setting_show_cloud_summary"
             android:title="@string/setting_show_cloud_title"
             app:iconSpaceReserved="false" />
+
+        <ListPreference
+            android:defaultValue="new"
+            android:entries="@array/setting_artwork_style_entries"
+            android:entryValues="@array/setting_artwork_style_values"
+            android:key="pref_key_artwork_style"
+            android:title="Artwork style"
+            app:iconSpaceReserved="false"
+            app:useSimpleSummaryProvider="true" />
+
+        <ListPreference
+            android:defaultValue="card_pill"
+            android:entries="@array/setting_now_playing_card_entries"
+            android:entryValues="@array/setting_now_playing_card_values"
+            android:key="pref_key_now_playing_card"
+            android:title="Now playing card"
+            app:iconSpaceReserved="false"
+            app:useSimpleSummaryProvider="true" />
     </PreferenceCategory>
 
     <PreferenceCategory

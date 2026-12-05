@@ -26,13 +26,40 @@ class VerticalSwipeDismissLayout @JvmOverloads constructor(
     var onVerticalDragDown: ((dy: Float) -> Unit)? = null
     var onVerticalDragRelease: ((dy: Float) -> Unit)? = null
 
+    var fullBleedMode: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                requestLayout()
+            }
+        }
+
+    var squareSelfMode: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                requestLayout()
+            }
+        }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         super.onMeasure(widthMeasureSpec, heightMeasureSpec)
-        val side = minOf(measuredWidth, measuredHeight)
-        if (side > 0) {
-            val squareSpec = MeasureSpec.makeMeasureSpec(side, MeasureSpec.EXACTLY)
-            for (i in 0 until childCount) {
-                getChildAt(i).measure(squareSpec, squareSpec)
+        if (!fullBleedMode) {
+            val w = MeasureSpec.getSize(widthMeasureSpec)
+            val h = MeasureSpec.getSize(heightMeasureSpec)
+            val side = if (squareSelfMode) {
+                if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) w else minOf(w, h)
+            } else {
+                minOf(measuredWidth, measuredHeight)
+            }
+            if (side > 0) {
+                val squareSpec = MeasureSpec.makeMeasureSpec(side, MeasureSpec.EXACTLY)
+                for (i in 0 until childCount) {
+                    getChildAt(i).measure(squareSpec, squareSpec)
+                }
+                if (squareSelfMode) {
+                    setMeasuredDimension(measuredWidth, side)
+                }
             }
         }
     }

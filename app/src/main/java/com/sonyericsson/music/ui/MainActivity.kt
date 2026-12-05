@@ -221,6 +221,9 @@ class MainActivity : AppCompatActivity() {
             onArtworkPaletteColor = { dominant ->
                 chromeController.setNowPlayingAccentColor(dominant)
             }
+            onUnifiedCardModeChanged = { unified ->
+                chromeController.setUnifiedCardMode(unified)
+            }
             arguments = Bundle().apply {
                 putInt(NowPlayingFragment.ARG_ORIGIN_X, miniArtLoc[0] + binding.floatingChrome.miniPlayerArt.width / 2)
                 putInt(NowPlayingFragment.ARG_ORIGIN_Y, miniArtLoc[1] + binding.floatingChrome.miniPlayerArt.height / 2)

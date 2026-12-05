@@ -66,18 +66,31 @@ class WalkmanPlaybackService : MediaSessionService() {
             .build()
 
         val httpFactory = DefaultHttpDataSource.Factory()
+            .setUserAgent(
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 " +
+                    "(KHTML, like Gecko) Chrome/132.0.0.0 Safari/537.36"
+            )
+            .setAllowCrossProtocolRedirects(true)
         val resolvingFactory = ResolvingDataSource.Factory(
             DefaultDataSource.Factory(this, httpFactory)
         ) { dataSpec ->
-            if (dataSpec.uri.host?.contains("googleapis.com") == true) {
-                val token = fetchDriveTokenBlocking()
-                if (!token.isNullOrBlank()) {
-                    dataSpec.withAdditionalHeaders(mapOf("Authorization" to "Bearer $token"))
-                } else {
-                    dataSpec
+            val uri = dataSpec.uri
+            when {
+                uri.host?.contains("googleapis.com") == true -> {
+                    val token = fetchDriveTokenBlocking()
+                    if (!token.isNullOrBlank()) {
+                        dataSpec.withAdditionalHeaders(mapOf("Authorization" to "Bearer $token"))
+                    } else {
+                        dataSpec
+                    }
                 }
-            } else {
-                dataSpec
+                com.sonyericsson.music.data.WalkmanYouTubeRepository.isYouTubeUri(uri) -> {
+                    val audioUrl = com.sonyericsson.music.data.WalkmanYouTubeRepository
+                        .resolveAudioUrlBlocking(uri.toString())
+                        ?: throw java.io.IOException("Unable to resolve YouTube audio stream for $uri")
+                    dataSpec.withUri(android.net.Uri.parse(audioUrl))
+                }
+                else -> dataSpec
             }
         }
 

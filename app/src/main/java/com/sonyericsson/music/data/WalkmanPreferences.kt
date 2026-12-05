@@ -59,6 +59,14 @@ class WalkmanPreferences(context: Context) {
         get() = prefs.getInt(KEY_VISUALIZER_MODE, 0)
         set(value) = prefs.edit().putInt(KEY_VISUALIZER_MODE, value).apply()
 
+    var artworkStyle: String
+        get() = prefs.getString(KEY_ARTWORK_STYLE, ARTWORK_STYLE_NEW) ?: ARTWORK_STYLE_NEW
+        set(value) = prefs.edit().putString(KEY_ARTWORK_STYLE, value).apply()
+
+    var nowPlayingCardStyle: String
+        get() = prefs.getString(KEY_NOW_PLAYING_CARD, CARD_STYLE_SEPARATE) ?: CARD_STYLE_SEPARATE
+        set(value) = prefs.edit().putString(KEY_NOW_PLAYING_CARD, value).apply()
+
     var playlists: List<Playlist>
         get() {
             val raw = prefs.getString(KEY_PLAYLISTS_JSON, null) ?: return defaultPlaylists()
@@ -221,5 +229,13 @@ class WalkmanPreferences(context: Context) {
         const val KEY_RECENTLY_PLAYED = "pref_key_recently_played"
         const val KEY_TRACK_OVERRIDES_JSON = "pref_key_track_overrides_json"
         const val KEY_VISUALIZER_MODE = "pref_key_visualizer_mode"
+        const val KEY_ARTWORK_STYLE = "pref_key_artwork_style"
+        const val ARTWORK_STYLE_CLASSIC = "classic"
+        const val ARTWORK_STYLE_NEW = "new"
+        const val ARTWORK_STYLE_ROUNDED_CARD = "rounded_card"
+        const val KEY_NOW_PLAYING_CARD = "pref_key_now_playing_card"
+        const val CARD_STYLE_NONE = "none"
+        const val CARD_STYLE_SEPARATE = "card_pill"
+        const val CARD_STYLE_UNIFIED = "unified"
     }
 }

@@ -12,6 +12,7 @@ import com.sonyericsson.music.R
 import com.sonyericsson.music.WalkmanApp
 import com.sonyericsson.music.data.GoogleDriveMusicRepository
 import com.sonyericsson.music.data.MediaStoreRepository
+import com.sonyericsson.music.data.WalkmanYouTubeRepository
 import com.sonyericsson.music.databinding.FragmentLibraryBinding
 import com.sonyericsson.music.model.Album
 import com.sonyericsson.music.model.Artist
@@ -23,6 +24,9 @@ import com.sonyericsson.music.model.TrackSource
 import java.text.Normalizer
 import java.util.Locale
 import com.sonyericsson.music.ui.player.PlayQueueBottomSheet
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 
 class LibraryFragment : Fragment() {
@@ -35,6 +39,9 @@ class LibraryFragment : Fragment() {
 
     private var allTracks: List<Track> = emptyList()
     private var cloudTracks: List<Track> = emptyList()
+    private var youtubeTracks: List<Track> = emptyList()
+    private var lastSearchResults: List<Track> = emptyList()
+    private var youtubeSearchJob: Job? = null
     private var currentSection: LibrarySection = LibrarySection.HOME
     private var activeQuery: String = ""
     private var drillTracks: List<Track>? = null
@@ -121,9 +128,27 @@ class LibraryFragment : Fragment() {
     }
 
     fun setSearchQuery(query: String) {
-        activeQuery = query.trim()
+        val trimmed = query.trim()
+        activeQuery = trimmed
+        youtubeSearchJob?.cancel()
+        if (trimmed.length < 2) {
+            youtubeTracks = emptyList()
+            lastSearchResults = emptyList()
+            onSectionChanged?.invoke(currentSection)
+            renderList()
+            return
+        }
         onSectionChanged?.invoke(currentSection)
         renderList()
+
+        youtubeSearchJob = viewLifecycleOwner.lifecycleScope.launch {
+            delay(380)
+            val results = WalkmanYouTubeRepository.searchMusic(trimmed)
+            if (isActive && activeQuery == trimmed) {
+                youtubeTracks = results
+                renderList()
+            }
+        }
     }
 
     fun navigateBackFromDrill(): Boolean {
@@ -148,7 +173,8 @@ class LibraryFragment : Fragment() {
                 binding.librarySectionHeader.visibility = View.VISIBLE
                 binding.librarySectionHeader.text = getString(R.string.action_search)
                 val searchable = allTracks + cloudTracks
-                val matched = searchable.filter { matchesTokens(it, queryTokens) }
+                val matched = searchable.filter { matchesTokens(it, queryTokens) } + youtubeTracks
+                lastSearchResults = matched
                 submitTrackCards(matched)
                 return
             }
@@ -344,7 +370,7 @@ class LibraryFragment : Fragment() {
             }
             is Track -> {
                 val queue = when {
-                    activeQuery.isNotEmpty() -> allTracks + cloudTracks
+                    activeQuery.isNotEmpty() -> lastSearchResults.ifEmpty { allTracks + cloudTracks }
                     drillTracks != null -> drillTracks!!
                     currentSection == LibrarySection.CLOUD -> cloudTracks
                     data.source == TrackSource.GOOGLE_DRIVE -> cloudTracks
@@ -384,7 +410,11 @@ class LibraryFragment : Fragment() {
     }
 
     private fun Track.toCardItem(prefix: String): LibraryCardItem {
-        val sourceText = if (source == TrackSource.GOOGLE_DRIVE) "Google Drive" else album
+        val sourceText = when (source) {
+            TrackSource.GOOGLE_DRIVE -> "Google Drive"
+            TrackSource.YOUTUBE -> "YouTube"
+            TrackSource.LOCAL -> album
+        }
         return LibraryCardItem(
             stableId = "${prefix}_track_$id",
             title = title,

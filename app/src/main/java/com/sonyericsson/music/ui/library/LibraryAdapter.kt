@@ -1,5 +1,6 @@
 package com.sonyericsson.music.ui.library
 
+import android.content.res.ColorStateList
 import android.graphics.Outline
 import android.graphics.drawable.BitmapDrawable
 import android.net.Uri
@@ -7,6 +8,7 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.DiffUtil
 import androidx.recyclerview.widget.ListAdapter
 import androidx.recyclerview.widget.RecyclerView
@@ -202,8 +204,23 @@ class LibraryAdapter(
         fun bind(item: LibraryCardItem) {
             binding.cardTitle.text = item.title
             binding.cardSubtitle.text = item.subtitle
-            binding.cardSourceBadge.visibility =
-                if (item.source == TrackSource.GOOGLE_DRIVE) View.VISIBLE else View.GONE
+            when (item.source) {
+                TrackSource.LOCAL -> {
+                    binding.cardSourceBadge.visibility = View.GONE
+                }
+                TrackSource.GOOGLE_DRIVE -> {
+                    binding.cardSourceBadge.visibility = View.VISIBLE
+                    binding.cardSourceBadge.setImageResource(R.drawable.ic_cloud)
+                    binding.cardSourceBadge.imageTintList = ColorStateList.valueOf(
+                        ContextCompat.getColor(binding.root.context, R.color.walkman_text_secondary)
+                    )
+                }
+                TrackSource.YOUTUBE -> {
+                    binding.cardSourceBadge.visibility = View.VISIBLE
+                    binding.cardSourceBadge.setImageResource(R.drawable.ic_youtube)
+                    binding.cardSourceBadge.imageTintList = null
+                }
+            }
             binding.cardMoreBtn.visibility =
                 if (item.showMoreButton && onMoreClick != null) View.VISIBLE else View.GONE
             binding.cardMoreBtn.setOnClickListener { onMoreClick?.invoke(item) }

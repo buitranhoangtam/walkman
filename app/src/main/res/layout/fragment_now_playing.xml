@@ -38,178 +38,225 @@
         android:clipToPadding="false"
         android:gravity="center_horizontal"
         android:orientation="vertical"
-        android:paddingStart="24dp"
-        android:paddingTop="16dp"
-        android:paddingEnd="24dp"
         android:paddingBottom="102dp">
 
-        <!-- Top right quick actions: Favorite, Play Queue, Equalizer -->
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:gravity="end|center_vertical"
-            android:orientation="horizontal">
-
-            <TextView
-                android:id="@+id/now_playing_timer_badge"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:textColor="@color/walkman_accent_cyan"
-                android:textSize="12sp"
-                android:visibility="invisible" />
-
-            <ImageButton
-                android:id="@+id/now_playing_infinite_btn"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="More track extensions"
-                android:padding="8dp"
-                android:scaleType="centerInside"
-                android:src="@drawable/ic_walkman_infinite"
-                android:tint="@android:color/white" />
-
-            <ImageButton
-                android:id="@+id/now_playing_favorite_btn"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginStart="4dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="Favorite"
-                android:src="@drawable/ic_favorite_border"
-                android:tint="@android:color/white" />
-
-            <ImageButton
-                android:id="@+id/now_playing_queue_btn"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginStart="4dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="Play queue"
-                android:src="@drawable/music_playview_pq_button_selector" />
-
-            <ImageButton
-                android:id="@+id/now_playing_visualizer_btn"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginStart="4dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="Visualizer"
-                android:padding="7dp"
-                android:scaleType="centerInside"
-                android:src="@drawable/ic_visualizer"
-                android:tint="@android:color/white" />
-
-            <ImageButton
-                android:id="@+id/now_playing_eq_btn"
-                android:layout_width="40dp"
-                android:layout_height="40dp"
-                android:layout_marginStart="4dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:contentDescription="@string/action_equalizer"
-                android:padding="7dp"
-                android:scaleType="centerInside"
-                android:src="@drawable/ic_equalizer"
-                android:tint="@android:color/white" />
-        </LinearLayout>
-
-        <!-- Ảnh bìa vuông lớn ở giữa (ViewPager2 trong khung vuông cố định) -->
-        <com.sonyericsson.music.ui.player.VerticalSwipeDismissLayout
-            android:id="@+id/now_playing_flick_container"
+        <!-- Ảnh bìa (Classic: vuông bo góc ở giữa | New: tràn full-width lên Status Bar + fade đáy tĩnh 120fps) -->
+        <FrameLayout
+            android:id="@+id/now_playing_artwork_stage"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_marginStart="10dp"
-            android:layout_marginTop="12dp"
-            android:layout_marginEnd="10dp"
-            android:layout_marginBottom="8dp"
-            android:layout_weight="1"
+            android:layout_weight="1.15"
             android:clipChildren="true"
             android:clipToPadding="true">
 
-            <androidx.viewpager2.widget.ViewPager2
-                android:id="@+id/now_playing_artwork_pager"
+            <com.sonyericsson.music.ui.player.VerticalSwipeDismissLayout
+                android:id="@+id/now_playing_flick_container"
                 android:layout_width="match_parent"
                 android:layout_height="match_parent"
-                android:layout_gravity="center"
                 android:clipChildren="true"
-                android:clipToPadding="true" />
-        </com.sonyericsson.music.ui.player.VerticalSwipeDismissLayout>
+                android:clipToPadding="true">
 
-        <!-- Tên bài, Nghệ sĩ, Album căn giữa giống ảnh mẫu -->
-        <TextView
-            android:id="@+id/now_playing_title"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:ellipsize="marquee"
-            android:gravity="center"
-            android:singleLine="true"
-            android:text="@string/no_track_playing"
-            android:textColor="@android:color/white"
-            android:textSize="21sp"
-            android:textStyle="bold" />
+                <androidx.viewpager2.widget.ViewPager2
+                    android:id="@+id/now_playing_artwork_pager"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:layout_gravity="center"
+                    android:clipChildren="true"
+                    android:clipToPadding="true" />
+            </com.sonyericsson.music.ui.player.VerticalSwipeDismissLayout>
 
-        <TextView
-            android:id="@+id/now_playing_artist"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="6dp"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:maxLines="1"
-            android:textColor="#E2E6EC"
-            android:textSize="14sp" />
-
-        <TextView
-            android:id="@+id/now_playing_album"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="3dp"
-            android:ellipsize="end"
-            android:gravity="center"
-            android:maxLines="1"
-            android:textColor="#B8C0CC"
-            android:textSize="13sp" />
-
-        <!-- SeekBar trắng mảnh + thời gian 2 bên giống ảnh mẫu -->
-        <SeekBar
-            android:id="@+id/now_playing_seekbar"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="16dp"
-            android:progressBackgroundTint="#4DFFFFFF"
-            android:progressTint="@android:color/white"
-            android:thumb="@drawable/music_playview_progress_dot_selector" />
-
-        <LinearLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="2dp"
-            android:orientation="horizontal"
-            android:paddingStart="6dp"
-            android:paddingEnd="6dp">
-
-            <TextView
-                android:id="@+id/now_playing_elapsed"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:text="0:00"
-                android:textColor="#CBD2DC"
-                android:textSize="12sp" />
-
-            <TextView
-                android:id="@+id/now_playing_duration"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="0:00"
-                android:textColor="#CBD2DC"
-                android:textSize="12sp" />
-        </LinearLayout>
+            <com.sonyericsson.music.ui.player.FadingBlurOverlayView
+                android:id="@+id/now_playing_artwork_bottom_fade"
+                android:layout_width="match_parent"
+                android:layout_height="180dp"
+                android:layout_gravity="bottom"
+                android:clickable="false"
+                android:focusable="false" />
+        </FrameLayout>
 
         <Space
+            android:id="@+id/now_playing_top_spacer"
             android:layout_width="match_parent"
             android:layout_height="0dp"
-            android:layout_weight="0.32" />
+            android:layout_weight="0.08" />
+
+        <!-- Card kính sáng bo 24dp (không dùng LiquidGlassView để tránh artifact vệt đen ở card cao) -->
+        <FrameLayout
+            android:id="@+id/now_playing_info_card_host"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="12dp"
+            android:layout_marginEnd="12dp">
+
+            <LinearLayout
+                android:id="@+id/now_playing_info_card"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingStart="18dp"
+                android:paddingTop="16dp"
+                android:paddingEnd="18dp"
+                android:paddingBottom="14dp">
+
+                <TextView
+                    android:id="@+id/now_playing_title"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="marquee"
+                    android:gravity="center"
+                    android:singleLine="true"
+                    android:text="@string/no_track_playing"
+                    android:textColor="@android:color/white"
+                    android:textSize="21sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/now_playing_artist"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="5dp"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:textColor="#E2E6EC"
+                    android:textSize="14sp" />
+
+                <TextView
+                    android:id="@+id/now_playing_album"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:gravity="center"
+                    android:maxLines="1"
+                    android:textColor="#B8C0CC"
+                    android:textSize="13sp" />
+
+                <com.sonyericsson.music.ui.player.GlassCapsuleSeekBar
+                    android:id="@+id/now_playing_seekbar"
+                    android:layout_width="match_parent"
+                    android:layout_height="28dp"
+                    android:layout_marginTop="10dp" />
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:orientation="horizontal"
+                    android:paddingStart="0dp"
+                    android:paddingEnd="0dp">
+
+                    <TextView
+                        android:id="@+id/now_playing_elapsed"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:fontFeatureSettings="tnum"
+                        android:text="0:00"
+                        android:textColor="#CCFFFFFF"
+                        android:textSize="12sp" />
+
+                    <TextView
+                        android:id="@+id/now_playing_duration"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFeatureSettings="tnum"
+                        android:text="0:00"
+                        android:textColor="#CCFFFFFF"
+                        android:textSize="12sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </FrameLayout>
+
+        <Space
+            android:id="@+id/now_playing_bottom_spacer"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="0.08" />
+    </LinearLayout>
+
+    <!-- Top scrim để bảo vệ độ rõ của status bar & nút trên nền ảnh sáng (chế độ New) -->
+    <View
+        android:id="@+id/now_playing_top_scrim"
+        android:layout_width="match_parent"
+        android:layout_height="120dp"
+        android:layout_gravity="top"
+        android:background="@drawable/bg_top_scrim" />
+
+    <!-- Top right quick actions: Infinite, Favorite, Play Queue, Visualizer, Equalizer -->
+    <LinearLayout
+        android:id="@+id/now_playing_top_bar"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_gravity="top"
+        android:gravity="end|center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="24dp"
+        android:paddingTop="16dp"
+        android:paddingEnd="24dp">
+
+        <TextView
+            android:id="@+id/now_playing_timer_badge"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:textColor="@color/walkman_accent_cyan"
+            android:textSize="12sp"
+            android:visibility="invisible" />
+
+        <ImageButton
+            android:id="@+id/now_playing_infinite_btn"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="More track extensions"
+            android:padding="8dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_walkman_infinite"
+            android:tint="@android:color/white" />
+
+        <ImageButton
+            android:id="@+id/now_playing_favorite_btn"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Favorite"
+            android:src="@drawable/ic_favorite_border"
+            android:tint="@android:color/white" />
+
+        <ImageButton
+            android:id="@+id/now_playing_queue_btn"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Play queue"
+            android:src="@drawable/music_playview_pq_button_selector" />
+
+        <ImageButton
+            android:id="@+id/now_playing_visualizer_btn"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="Visualizer"
+            android:padding="7dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_visualizer"
+            android:tint="@android:color/white" />
+
+        <ImageButton
+            android:id="@+id/now_playing_eq_btn"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
+            android:layout_marginStart="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="@string/action_equalizer"
+            android:padding="7dp"
+            android:scaleType="centerInside"
+            android:src="@drawable/ic_equalizer"
+            android:tint="@android:color/white" />
     </LinearLayout>
 </FrameLayout>

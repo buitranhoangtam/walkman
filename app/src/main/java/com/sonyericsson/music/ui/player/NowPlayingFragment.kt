@@ -15,7 +15,6 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
-import android.widget.SeekBar
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.content.ContextCompat
@@ -57,6 +56,12 @@ class NowPlayingFragment : Fragment() {
     private var isProgrammaticPageChange = false
     private lateinit var artworkAdapter: ArtworkPagerAdapter
     private var pendingTrackIdTarget: Track? = null
+    private var lastStatusBarTop = 0
+    private var lastNavBarBottom = 0
+    private var appliedArtworkStyle: String? = null
+    private var appliedCardStyle: String? = null
+    private var lastDominantColor: Int? = null
+    private val gawBitmapCache = android.util.LruCache<String, Bitmap>(16)
 
     private val micPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -110,6 +115,7 @@ class NowPlayingFragment : Fragment() {
     var onStartShrinkDismiss: (() -> Unit)? = null
     var onDragShrinkProgress: ((Float) -> Unit)? = null
     var onArtworkPaletteColor: ((Int) -> Unit)? = null
+    var onUnifiedCardModeChanged: ((Boolean) -> Unit)? = null
 
     override fun onCreateView(
         inflater: LayoutInflater,
@@ -133,11 +139,15 @@ class NowPlayingFragment : Fragment() {
         }
 
         val baseTopPad = (16 * resources.displayMetrics.density).toInt()
-        ViewCompat.setOnApplyWindowInsetsListener(binding.nowPlayingContentColumn) { v, insets ->
-            val topInset = insets.getInsets(WindowInsetsCompat.Type.statusBars()).top
-            v.updatePadding(top = topInset + baseTopPad)
+        ViewCompat.setOnApplyWindowInsetsListener(binding.nowPlayingTopBar) { v, insets ->
+            val sysBars = insets.getInsets(WindowInsetsCompat.Type.systemBars())
+            lastStatusBarTop = sysBars.top
+            lastNavBarBottom = sysBars.bottom
+            v.updatePadding(top = sysBars.top + baseTopPad)
+            applyArtworkAndCardStyle(app.preferences.artworkStyle, app.preferences.nowPlayingCardStyle)
             insets
         }
+        applyArtworkAndCardStyle(app.preferences.artworkStyle, app.preferences.nowPlayingCardStyle)
 
         runEnterTransitionFromMiniPlayer()
         applyVisualizerMode(app.preferences.visualizerMode, animate = false)
@@ -191,20 +201,20 @@ class NowPlayingFragment : Fragment() {
 
         setupAlbumFlickAndSwipeDown(controller)
 
-        binding.nowPlayingSeekbar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+        binding.nowPlayingSeekbar.setOnSeekListener(object : GlassCapsuleSeekBar.OnSeekListener {
+            override fun onProgressChanged(seekBar: GlassCapsuleSeekBar, progress: Int, fromUser: Boolean) {
                 if (fromUser) {
                     binding.nowPlayingElapsed.text = formatMs(progress.toLong())
                 }
             }
 
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {
+            override fun onStartTrackingTouch(seekBar: GlassCapsuleSeekBar) {
                 isSeeking = true
             }
 
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {
+            override fun onStopTrackingTouch(seekBar: GlassCapsuleSeekBar) {
                 isSeeking = false
-                controller.seekTo(seekBar?.progress?.toLong() ?: 0L)
+                controller.seekTo(seekBar.progress.toLong())
             }
         })
 
@@ -262,6 +272,8 @@ class NowPlayingFragment : Fragment() {
 
         binding.nowPlayingBlurBg.alpha = 0f
         binding.nowPlayingScrim.alpha = 0f
+        binding.nowPlayingInfoCardHost.alpha = 0f
+        binding.nowPlayingTopBar.alpha = 0f
         binding.nowPlayingFlickContainer.post {
             if (_binding == null) return@post
             val loc = IntArray(2)
@@ -285,6 +297,8 @@ class NowPlayingFragment : Fragment() {
                 binding.nowPlayingVisualizerHost.animate().alpha(1f).setDuration(260L).start()
             }
             binding.nowPlayingScrim.animate().alpha(1f).setDuration(260L).start()
+            binding.nowPlayingInfoCardHost.animate().alpha(1f).setDuration(260L).start()
+            binding.nowPlayingTopBar.animate().alpha(1f).setDuration(260L).start()
             binding.nowPlayingFlickContainer.animate()
                 .scaleX(1f)
                 .scaleY(1f)
@@ -345,6 +359,8 @@ class NowPlayingFragment : Fragment() {
                 binding.nowPlayingVisualizerHost.alpha = bgAlpha
             }
             binding.nowPlayingScrim.alpha = bgAlpha
+            binding.nowPlayingInfoCardHost.alpha = bgAlpha
+            binding.nowPlayingTopBar.alpha = bgAlpha
             binding.nowPlayingTitle.alpha = bgAlpha
             binding.nowPlayingArtist.alpha = bgAlpha
             binding.nowPlayingAlbum.alpha = bgAlpha
@@ -367,6 +383,8 @@ class NowPlayingFragment : Fragment() {
                     binding.nowPlayingVisualizerHost.animate().alpha(1f).setDuration(180L).start()
                 }
                 binding.nowPlayingScrim.animate().alpha(1f).setDuration(180L).start()
+                binding.nowPlayingInfoCardHost.animate().alpha(1f).setDuration(180L).start()
+                binding.nowPlayingTopBar.animate().alpha(1f).setDuration(180L).start()
                 binding.nowPlayingTitle.animate().alpha(1f).setDuration(180L).start()
                 binding.nowPlayingArtist.animate().alpha(1f).setDuration(180L).start()
                 binding.nowPlayingAlbum.animate().alpha(1f).setDuration(180L).start()
@@ -450,6 +468,8 @@ class NowPlayingFragment : Fragment() {
         binding.nowPlayingBlurBg.animate().alpha(0f).setDuration(200L).start()
         binding.nowPlayingVisualizerHost.animate().alpha(0f).setDuration(200L).start()
         binding.nowPlayingScrim.animate().alpha(0f).setDuration(200L).start()
+        binding.nowPlayingInfoCardHost.animate().alpha(0f).setDuration(140L).start()
+        binding.nowPlayingTopBar.animate().alpha(0f).setDuration(140L).start()
         binding.nowPlayingTitle.animate().alpha(0f).setDuration(140L).start()
         binding.nowPlayingArtist.animate().alpha(0f).setDuration(140L).start()
         binding.nowPlayingAlbum.animate().alpha(0f).setDuration(140L).start()
@@ -594,13 +614,16 @@ class NowPlayingFragment : Fragment() {
     }
 
     private fun generateSquareGawBitmap(label: String): Bitmap {
-        val sizePx = (320 * resources.displayMetrics.density).toInt().coerceAtLeast(512)
-        return SquareGawArtworkHelper.generateSquareArtwork(label, sizePx)
+        gawBitmapCache.get(label)?.let { return it }
+        val bmp = SquareGawArtworkHelper.generateSquareArtwork(label, 512)
+        gawBitmapCache.put(label, bmp)
+        return bmp
     }
 
     private fun applyArtworkAndBlurredBackground(bitmap: Bitmap) {
         if (_binding == null) return
         binding.nowPlayingBlurBg.setImageBitmap(bitmap)
+        binding.nowPlayingArtworkBottomFade.setBlurBitmap(bitmap)
 
         Palette.from(bitmap).generate { palette ->
             if (_binding == null) return@generate
@@ -609,7 +632,9 @@ class NowPlayingFragment : Fragment() {
                 ?: palette?.getDarkVibrantColor(base)
                 ?: palette?.getMutedColor(base)
                 ?: base
+            lastDominantColor = dominant
             onArtworkPaletteColor?.invoke(dominant)
+            updateCardAndFadeColors()
             val paletteList = listOfNotNull(
                 palette?.vibrantSwatch?.rgb,
                 palette?.lightVibrantSwatch?.rgb,
@@ -704,6 +729,154 @@ class NowPlayingFragment : Fragment() {
     override fun onResume() {
         super.onResume()
         activeVisualizerView?.onResume()
+        val app = requireActivity().application as WalkmanApp
+        if (app.preferences.artworkStyle != appliedArtworkStyle ||
+            app.preferences.nowPlayingCardStyle != appliedCardStyle
+        ) {
+            applyArtworkAndCardStyle(app.preferences.artworkStyle, app.preferences.nowPlayingCardStyle)
+        }
+    }
+
+    private fun applyArtworkAndCardStyle(artworkStyle: String, cardStyle: String) {
+        if (_binding == null) return
+        appliedArtworkStyle = artworkStyle
+        appliedCardStyle = cardStyle
+        val isNewArt = artworkStyle == com.sonyericsson.music.data.WalkmanPreferences.ARTWORK_STYLE_NEW
+        val isRoundedCard = artworkStyle == com.sonyericsson.music.data.WalkmanPreferences.ARTWORK_STYLE_ROUNDED_CARD
+        val density = resources.displayMetrics.density
+
+        binding.nowPlayingFlickContainer.fullBleedMode = isNewArt
+        binding.nowPlayingFlickContainer.squareSelfMode = isRoundedCard
+        binding.nowPlayingTopScrim.visibility = if (isNewArt) View.VISIBLE else View.GONE
+        binding.nowPlayingArtworkBottomFade.visibility = if (isNewArt) View.VISIBLE else View.GONE
+
+        val stage = binding.nowPlayingArtworkStage
+        val pager = binding.nowPlayingArtworkPager
+        if (isRoundedCard) {
+            // Square 1:1 rounded card matching Info Card & Pill glass border (no heavy drop shadow)
+            val radiusPx = 24f * density
+            pager.outlineProvider = object : android.view.ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: android.graphics.Outline) {
+                    outline.setRoundRect(0, 0, view.width, view.height, radiusPx)
+                }
+            }
+            pager.clipToOutline = true
+            pager.foreground = ContextCompat.getDrawable(requireContext(), R.drawable.bg_rounded_artwork_frame)
+            stage.clipToOutline = false
+            stage.outlineProvider = null
+            stage.elevation = 0f
+            stage.foreground = null
+        } else {
+            pager.clipToOutline = false
+            pager.outlineProvider = null
+            pager.foreground = null
+            stage.clipToOutline = false
+            stage.outlineProvider = null
+            stage.elevation = 0f
+            stage.foreground = null
+        }
+
+        val stageLp = stage.layoutParams as? android.widget.LinearLayout.LayoutParams
+        if (stageLp != null) {
+            when {
+                isNewArt -> {
+                    stageLp.height = 0
+                    stageLp.marginStart = 0
+                    stageLp.marginEnd = 0
+                    stageLp.topMargin = 0
+                    stageLp.bottomMargin = 0
+                    stageLp.weight = 1.18f
+                }
+                isRoundedCard -> {
+                    val sideMargin = (16 * density).toInt()
+                    stageLp.height = ViewGroup.LayoutParams.WRAP_CONTENT
+                    stageLp.marginStart = sideMargin
+                    stageLp.marginEnd = sideMargin
+                    stageLp.topMargin = lastStatusBarTop + (58 * density).toInt()
+                    stageLp.bottomMargin = 0
+                    stageLp.weight = 0f
+                }
+                else -> {
+                    val sideMargin = (34 * density).toInt()
+                    stageLp.height = 0
+                    stageLp.marginStart = sideMargin
+                    stageLp.marginEnd = sideMargin
+                    stageLp.topMargin = lastStatusBarTop + (64 * density).toInt()
+                    stageLp.bottomMargin = (8 * density).toInt()
+                    stageLp.weight = 1.0f
+                }
+            }
+            stage.layoutParams = stageLp
+        }
+
+        val isUnified = cardStyle == com.sonyericsson.music.data.WalkmanPreferences.CARD_STYLE_UNIFIED
+        val isSeparate = cardStyle == com.sonyericsson.music.data.WalkmanPreferences.CARD_STYLE_SEPARATE
+        onUnifiedCardModeChanged?.invoke(isUnified)
+
+        val hPad = (18 * density).toInt()
+        val topPad = (16 * density).toInt()
+        val spacerWeight = if (isRoundedCard) 1f else 0.06f
+        when {
+            isUnified -> {
+                binding.nowPlayingContentColumn.updatePadding(bottom = lastNavBarBottom + (12 * density).toInt())
+                binding.nowPlayingInfoCard.updatePadding(
+                    left = hPad,
+                    top = topPad,
+                    right = hPad,
+                    bottom = (86 * density).toInt(),
+                )
+                (binding.nowPlayingTopSpacer.layoutParams as? android.widget.LinearLayout.LayoutParams)?.weight =
+                    if (isRoundedCard) 1f else 0.04f
+                (binding.nowPlayingBottomSpacer.layoutParams as? android.widget.LinearLayout.LayoutParams)?.weight = 0f
+            }
+            isSeparate -> {
+                binding.nowPlayingContentColumn.updatePadding(bottom = lastNavBarBottom + (90 * density).toInt())
+                binding.nowPlayingInfoCard.updatePadding(
+                    left = hPad,
+                    top = topPad,
+                    right = hPad,
+                    bottom = (14 * density).toInt(),
+                )
+                (binding.nowPlayingTopSpacer.layoutParams as? android.widget.LinearLayout.LayoutParams)?.weight = spacerWeight
+                (binding.nowPlayingBottomSpacer.layoutParams as? android.widget.LinearLayout.LayoutParams)?.weight = spacerWeight
+            }
+            else -> {
+                binding.nowPlayingContentColumn.updatePadding(bottom = lastNavBarBottom + (88 * density).toInt())
+                binding.nowPlayingInfoCard.updatePadding(
+                    left = hPad,
+                    top = (6 * density).toInt(),
+                    right = hPad,
+                    bottom = (6 * density).toInt(),
+                )
+                (binding.nowPlayingTopSpacer.layoutParams as? android.widget.LinearLayout.LayoutParams)?.weight = spacerWeight
+                (binding.nowPlayingBottomSpacer.layoutParams as? android.widget.LinearLayout.LayoutParams)?.weight = spacerWeight
+            }
+        }
+        binding.nowPlayingTopSpacer.requestLayout()
+        binding.nowPlayingBottomSpacer.requestLayout()
+        updateCardAndFadeColors()
+    }
+
+    private fun updateCardAndFadeColors() {
+        if (_binding == null) return
+        val density = resources.displayMetrics.density
+
+        val cardStyle = appliedCardStyle ?: com.sonyericsson.music.data.WalkmanPreferences.CARD_STYLE_SEPARATE
+        if (cardStyle == com.sonyericsson.music.data.WalkmanPreferences.CARD_STYLE_NONE) {
+            binding.nowPlayingInfoCardHost.background = null
+        } else {
+            val topHighlight = android.graphics.Color.argb(38, 255, 255, 255)
+            val bottomGlass = android.graphics.Color.argb(20, 255, 255, 255)
+            val cardBg = GradientDrawable(
+                GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(topHighlight, bottomGlass),
+            ).apply {
+                shape = GradientDrawable.RECTANGLE
+                cornerRadius = 24f * density
+                setStroke((1f * density).toInt().coerceAtLeast(1), android.graphics.Color.argb(61, 255, 255, 255))
+            }
+            binding.nowPlayingInfoCardHost.background = cardBg
+        }
     }
 
     override fun onPause() {

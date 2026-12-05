@@ -58,6 +58,7 @@ class WalkmanFloatingChromeController(
     private var lastIsPlaying: Boolean? = null
     @ColorInt
     private var nowPlayingAccentColor: Int? = null
+    private var unifiedCardMode: Boolean = false
     private val animHandler = Handler(Looper.getMainLooper())
     private var morphRunnable: Runnable? = null
 
@@ -215,11 +216,25 @@ class WalkmanFloatingChromeController(
         }
     }
 
+    fun setUnifiedCardMode(unified: Boolean) {
+        if (unifiedCardMode == unified) return
+        unifiedCardMode = unified
+        if (currentMode == ChromeMode.NOW_PLAYING) {
+            applyNowPlayingGlassStyle()
+        }
+    }
+
     private fun applyNowPlayingGlassStyle() {
         val baseTint = nowPlayingAccentColor ?: Color.rgb(37, 39, 43)
-        // Giảm bóng đặc phía dưới để kính giữ được sắc màu ảnh bìa phía sau thay vì bị xám đục
-        binding.leftCircleShadow.alpha = 0.20f
-        binding.centerPillShadow.alpha = 0.20f
+        if (unifiedCardMode) {
+            binding.centerPillGlass.alpha = 0f
+            binding.centerPillShadow.alpha = 0f
+            return
+        }
+        binding.centerPillGlass.alpha = 1f
+        // Giảm bóng đặc phía dưới để kính giữ được sắc màu ảnh bìa và đồng bộ với Info Card
+        binding.leftCircleShadow.alpha = 0.08f
+        binding.centerPillShadow.alpha = 0.08f
 
         val adaptiveTint = ColorUtils.setAlphaComponent(baseTint, 108)
         binding.leftCircleGlass.apply {
@@ -263,6 +278,8 @@ class WalkmanFloatingChromeController(
         if (mode == ChromeMode.NOW_PLAYING) {
             applyNowPlayingGlassStyle()
         } else {
+            binding.centerPillGlass.alpha = 1f
+            binding.centerPillShadow.alpha = 1f
             applyDarkXperiaGlassStyle()
         }
 
