@@ -75,6 +75,7 @@ class MainActivity : AppCompatActivity() {
             updateChromeBackMode()
         }
 
+        updateChromeBackMode()
         observePlaybackState()
         setupBackNavigation()
         requestAudioPermissionIfNeeded()
