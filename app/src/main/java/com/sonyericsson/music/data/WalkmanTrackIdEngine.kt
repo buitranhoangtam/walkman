@@ -4,7 +4,7 @@ import android.annotation.SuppressLint
 import android.media.AudioFormat
 import android.media.AudioRecord
 import android.media.MediaRecorder
-import android.os.Build
+import android.util.Log
 import com.alexmercerind.audire.native.ShazamSignature
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -92,16 +92,13 @@ object WalkmanTrackIdEngine {
 
             var recorder: AudioRecord? = null
             try {
-                val primarySource = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                    MediaRecorder.AudioSource.UNPROCESSED
-                } else {
-                    MediaRecorder.AudioSource.MIC
-                }
-                recorder = AudioRecord(primarySource, SAMPLE_RATE, channelConfig, audioFormat, minBuf * 4)
-                if (recorder.state != AudioRecord.STATE_INITIALIZED && primarySource != MediaRecorder.AudioSource.MIC) {
-                    recorder.release()
-                    recorder = AudioRecord(MediaRecorder.AudioSource.MIC, SAMPLE_RATE, channelConfig, audioFormat, minBuf * 4)
-                }
+                recorder = AudioRecord(
+                    MediaRecorder.AudioSource.MIC,
+                    SAMPLE_RATE,
+                    channelConfig,
+                    audioFormat,
+                    minBuf * 4,
+                )
                 if (recorder.state != AudioRecord.STATE_INITIALIZED) {
                     withContext(Dispatchers.Main.immediate) {
                         if (attempt == currentAttempt) listener.onFailure(TrackIdFailure.MICROPHONE)
@@ -172,6 +169,7 @@ object WalkmanTrackIdEngine {
 
             val (samples, isQuietFinal) = synchronized(buffer) {
                 val avg = if (rmsCount > 0) sumRms / rmsCount else 0.0
+                Log.d("WalkmanTrackId", "Captured samples=${buffer.size}, avgRms=$avg, maxRms=$maxRms")
                 buffer.toShortArray() to (avg < SILENCE_AVG_RMS && maxRms < SILENCE_MAX_RMS)
             }
 
@@ -282,11 +280,13 @@ object WalkmanTrackIdEngine {
             }
 
             if (conn.responseCode != HttpURLConnection.HTTP_OK) {
+                Log.w("WalkmanTrackId", "Shazam HTTP ${conn.responseCode} for $lang/$country")
                 return Result.failure(TrackIdException(TrackIdFailure.ERROR))
             }
             val body = conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
             val json = JSONObject(body)
             val matches = json.optJSONArray("matches")
+            Log.d("WalkmanTrackId", "Shazam $lang/$country matches=${matches?.length() ?: 0}")
             if (matches == null || matches.length() == 0) {
                 return Result.failure(TrackIdException(TrackIdFailure.NO_MATCH))
             }
